@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Node
+node_modules/
+dist/
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# OS files
+.DS_Store
