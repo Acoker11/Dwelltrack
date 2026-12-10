@@ -1,0 +1,16 @@
+# Secrets: never bake them into an image
+.env
+.env.*
+!.env.example
+
+# Python junk
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Git and editor files
+.git
+.gitignore
+.vscode/
+.idea/

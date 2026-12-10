@@ -1,0 +1,8 @@
+Django
+djangorestframework
+djangorestframework-simplejwt
+psycopg[binary]
+requests
+redis
+django-cors-headers
+gunicorn
