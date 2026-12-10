@@ -40,9 +40,9 @@ Custom user model that extends Django's built-in user (`AbstractUser`).
 | subject | Text | Yes | |
 | description | Long text | Yes | |
 | priority | Choice: `low`, `medium`, `urgent` | Yes | Set by the tenant |
-| status | Choice: `pending`, `in_progress`, `complete` | Yes | Starts as `pending`; changed by the landlord only |
+| status | Choice: `open`, `resolved` | Yes | Starts as `open`; changed by the landlord only |
 | submit_time | Date and time | Yes | Set automatically when created |
-| resolved_time | Date and time | No | Set when the status becomes `complete` |
+| resolved_time | Date and time | No | Set when the status becomes `resolved` |
 
 ## Relationships
 
@@ -59,7 +59,7 @@ Custom user model that extends Django's built-in user (`AbstractUser`).
 | Property | Its requests are deleted | `on_delete=CASCADE` on `MaintenanceRequest.property` |
 | Property | Its tenant stays but is unlinked | `on_delete=SET_NULL` on `User.property` |
 | Tenant | Their requests stay, with no submitter | `on_delete=SET_NULL` on `MaintenanceRequest.submitted_by` |
-| Request | Tenants can delete only while `pending`; after that it stays as history | Checked in the API, not the model |
+| Request | Tenants can delete only while `open`; after that it stays as history | Checked in the API, not the model |
 
 ## Notes for building
 
