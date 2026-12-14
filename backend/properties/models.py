@@ -8,7 +8,7 @@ from django.utils import timezone
 def generate_property_code():
     #makes a unique code like DT-4F9A2C (DT means dwelltracker) that tenants enter to register after receiving invitation link from landlord.
     while True:
-        code = f"DT-{secret.token_hex(3).upper()}"
+        code = f"DT-{secrets.token_hex(3).upper()}"
         if not Property.objects.filter(property_code=code).exists():
             return code
 
@@ -33,11 +33,11 @@ class Property(models.Model):
     
     def save(self, *args, **kwargs):
         if not self.property_code:
-            self.property_code = generate_property_code
+            self.property_code = generate_property_code()
         super().save(*args, **kwargs)
         
     def __str__(self):
-        return f"{self.address}, {self,city}"
+        return f"{self.address}, {self.city}"
     
 class MaintenanceRequest(models.Model):
     class Priority(models.TextChoices):
@@ -64,7 +64,7 @@ class MaintenanceRequest(models.Model):
     )
     subject = models.CharField(max_length=200)
     description = models.TextField()
-    Priority = models.CharField(
+    priority = models.CharField(
         max_length=10, choices=Priority.choices, default=Priority.MEDIUM
     )
     status = models.CharField(

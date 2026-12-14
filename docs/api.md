@@ -1,7 +1,7 @@
 # DwellTrack API Endpoints (Version 1)
 
 All endpoints start with `/api/`, use plural-noun URLs, and send and receive JSON.
-Every endpoint except register and log in requires a logged-in user.
+Every endpoint except register, log in and token refresh requires a logged-in user.
 Field names match `docs/schema.md`.
 
 ## Rules for every endpoint
@@ -25,8 +25,9 @@ Field names match `docs/schema.md`.
 | Endpoint | Method | Who | What it does | Codes |
 | --- | --- | --- | --- | --- |
 | `/api/auth/register/` | POST | Anyone | Creates an account. Tenants must include a valid `property_code` | 201, 400 |
-| `/api/auth/login/` | POST | Anyone | Logs in with email and password; returns tokens | 200, 401 |
-| `/api/auth/logout/` | POST | Logged in | Logs out | 204 |
+| `/api/auth/login/` | POST | Anyone | Logs in with email and password; returns `access` and `refresh` tokens | 200, 400, 401 |
+| `/api/auth/token/refresh/` | POST | Anyone | Trades a valid `refresh` token for a new `access` token | 200, 400, 401 |
+| `/api/auth/logout/` | POST | Logged in | Logs out by blacklisting the `refresh` token | 204, 400 |
 | `/api/auth/me/` | GET | Logged in | Returns your own account | 200 |
 | `/api/auth/me/` | PATCH | Logged in | Updates your name, email or password | 200, 400 |
 
@@ -45,6 +46,21 @@ Register request:
 ```
 
 `property_code` is required when `role` is `tenant` and ignored for landlords. A wrong code, or passwords that don't match, return **400**.
+
+Emails are stored in lowercase, so `Maria@Example.com` and `maria@example.com` are the same account.
+
+Tokens:
+
+- Send the `access` token on every request: `Authorization: Bearer <access token>`.
+- The `access` token lasts **30 minutes**. The `refresh` token lasts **1 day**.
+- When the `access` token expires, send the `refresh` token to `/api/auth/token/refresh/` (body: `{"refresh": "..."}`) to get a new one. A bad, expired or already logged-out `refresh` token returns **401**.
+
+Login and logout details:
+
+- **Login:** a missing email or password returns **400**. A wrong email or password returns **401**.
+- **Logout:** the body is `{"refresh": "..."}`. The `refresh` token is blacklisted and can't be used again. A missing, invalid, expired, already-used or someone else's `refresh` token returns **400**.
+
+`PATCH /api/auth/me/` can't change `role` or `property`. To change the password, send both `password` and `confirm_password`; a mismatch returns **400**.
 
 ## Properties
 

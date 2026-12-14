@@ -40,7 +40,7 @@ Custom user model that extends Django's built-in user (`AbstractUser`).
 | subject | Text | Yes | |
 | description | Long text | Yes | |
 | priority | Choice: `low`, `medium`, `urgent` | Yes | Set by the tenant |
-| status | Choice: `open`, `resolved` | Yes | Starts as `open`; changed by the landlord only |
+| status | Choice: `open`, `in_progress`, `resolved` | Yes | Starts as `open`; changed by the landlord only |
 | submit_time | Date and time | Yes | Set automatically when created |
 | resolved_time | Date and time | No | Set when the status becomes `resolved` |
 
