@@ -4,6 +4,7 @@ import client from '../api/client'
 import { parseError } from '../api/errors'
 import useFetch from '../api/useFetch'
 import ErrorMessage from '../components/ErrorMessage'
+import FairMarketRentCard from '../components/FairMarketRentCard'
 import Header from '../components/Header'
 import RequestRow from '../components/RequestRow'
 import { formatMoney, ordinal } from '../format'
@@ -95,6 +96,8 @@ export default function PropertyDetail() {
             {p.square_feet !== null && ` · ${p.square_feet} sq ft`}
           </p>
         </div>
+
+        <FairMarketRentCard propertyId={id} />
 
         <h2 className="mb-3 mt-8 text-xl font-bold">Requests</h2>
         {requests.data.length === 0 ? (
