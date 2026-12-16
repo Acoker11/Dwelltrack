@@ -1,6 +1,6 @@
 from rest_framework import viewsets
-from .models import Property
-from .serializers import PropertySerializer
+from .models import Property, MaintenanceRequest
+from .serializers import PropertySerializer, MaintenanceRequestSerializer
 
 class PropertyViewSet(viewsets.ModelViewSet):
     serializer_class = PropertySerializer
@@ -11,4 +11,19 @@ class PropertyViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializers):
         serializers.save(owner=self.request.user)
 
-# Create your views here.
+class MaintenanceRequestViewSet(viewsets.ModelViewSet):
+    serializer_class = MaintenanceRequestSerializer
+    
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == "landlord":
+            return MaintenanceRequest.objects.filter(property__owner=user)
+        return MaintenanceRequest.objects.filter(submitted_by=user)
+    
+    def perform_create(self, serializers):
+        user = self.request.user
+        serializers.save(
+            submitted_by=user,
+            property=user.property,
+        )
+    
