@@ -67,6 +67,8 @@ SIMPLE_JWT = {
 }
 
 MIDDLEWARE = [
+    # Must come before CommonMiddleware so CORS headers are added to every response.
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -74,6 +76,13 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+# The browser only lets React (port 5173) call Django (port 8000) if Django says so.
+# Tokens travel in the Authorization header, not cookies, so credentials are not needed.
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
 ]
 
 ROOT_URLCONF = 'config.urls'
