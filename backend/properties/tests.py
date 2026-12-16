@@ -1,7 +1,15 @@
+from decimal import Decimal
+from unittest.mock import patch
+
+import requests
+from django.core.cache import cache
+from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APITestCase
 
 from accounts.models import User
+from . import services
 from .models import MaintenanceRequest, Property
+from .services import ExternalAPIError, geocode_county, get_fair_market_rent
 
 PROPERTIES_URL = "/api/properties/"
 REQUESTS_URL = "/api/maintenance-requests/"
@@ -38,9 +46,99 @@ PROPERTY_DATA = {
 }
 
 
-class BaseSetup(APITestCase):
+TEST_TOKEN = "test-token-not-real"
+HUD_URL_START = "https://www.huduser.gov/hudapi/public/fmr/data/"
+
+
+class FakeResponse:
+    """Stands in for the object requests.get() returns."""
+
+    def __init__(self, payload, status_code=200):
+        self.payload = payload
+        self.status_code = status_code
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError("bad status")
+
+    def json(self):
+        return self.payload
+
+
+def census_payload(geoid="17031"):
+    return {"result": {"addressMatches": [{"geographies": {"Counties": [{"GEOID": geoid}]}}]}}
+
+
+CENSUS_NO_MATCH = {"result": {"addressMatches": []}}
+
+
+def hud_entry(zip_code, two_bedroom):
+    entry = {
+        "Efficiency": 1000, "One-Bedroom": 1200, "Two-Bedroom": two_bedroom,
+        "Three-Bedroom": 1900, "Four-Bedroom": 2100,
+    }
+    if zip_code is not None:
+        entry["zip_code"] = zip_code
+    return entry
+
+
+# Like Cook County: one entry per zip code, plus "MSA level". Numbers, not strings.
+def hud_payload():
+    return {"data": {"smallarea_status": "1", "basicdata": [
+        hud_entry("60601", 1550), hud_entry("60602", 1600), hud_entry("MSA level", 1500),
+    ]}}
+
+
+class MockedAPIsMixin:
+    """Every Census and HUD call in these tests goes to fake_get. No real network, ever.
+
+    Set self.census_result / self.hud_result to a payload dict, or to an exception to raise.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # In-memory cache (not Redis) and a fake token, restored after each test.
+        override = override_settings(
+            CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+            HUD_API_TOKEN=TEST_TOKEN,
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        cache.clear()
+
+        self.census_result = census_payload()
+        self.hud_result = hud_payload()
+        patcher = patch("properties.services.requests.get", side_effect=self.fake_get)
+        self.mock_get = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fake_get(self, url, **kwargs):
+        if url == services.CENSUS_URL:
+            result = self.census_result
+        elif url.startswith(HUD_URL_START):
+            result = self.hud_result
+        else:
+            raise AssertionError(f"Unmocked URL: {url}")  # a test tried to reach the internet
+        if isinstance(result, Exception):
+            raise result
+        return FakeResponse(result)
+
+    def calls_to(self, url_start):
+        return [c for c in self.mock_get.call_args_list if c.args[0].startswith(url_start)]
+
+    @property
+    def census_calls(self):
+        return self.calls_to(services.CENSUS_URL)
+
+    @property
+    def hud_calls(self):
+        return self.calls_to(HUD_URL_START)
+
+
+class BaseSetup(MockedAPIsMixin, APITestCase):
     # Landlord A owns A1 (tenant T lives there); landlord B owns B1 (tenant U lives there).
     def setUp(self):
+        super().setUp()
         self.landlord_a = make_user("a@example.com", "landlord")
         self.landlord_b = make_user("b@example.com", "landlord")
         self.a1 = make_property(self.landlord_a)
@@ -343,3 +441,226 @@ class RequestFilterTests(BaseSetup):
         self.client.force_authenticate(self.landlord_a)
         url = detail(REQUESTS_URL, self.resolved_a1)
         self.assertEqual(self.client.get(url, {"status": "open"}).status_code, 200)
+
+
+class CensusServiceTests(MockedAPIsMixin, SimpleTestCase):
+    def test_match_returns_five_digit_county_code(self):
+        self.assertEqual(geocode_county("1 Oak St", "Chicago", "IL", "60601"), "17031")
+
+    def test_sends_the_address_and_a_timeout(self):
+        geocode_county("1 Oak St", "Chicago", "IL", "60601")
+        call = self.census_calls[0]
+        self.assertEqual(call.kwargs["params"]["street"], "1 Oak St")
+        self.assertEqual(call.kwargs["params"]["zip"], "60601")
+        self.assertEqual(call.kwargs["timeout"], services.TIMEOUT_SECONDS)
+
+    def test_no_match_returns_none(self):
+        self.census_result = CENSUS_NO_MATCH
+        self.assertIsNone(geocode_county("1 Nowhere", "Faketown", "IL", "00000"))
+
+    def test_timeout_raises_external_api_error(self):
+        self.census_result = requests.Timeout()
+        with self.assertRaises(ExternalAPIError):
+            geocode_county("1 Oak St", "Chicago", "IL", "60601")
+
+    def test_unexpected_shape_raises_external_api_error(self):
+        self.census_result = {"something": "else"}
+        with self.assertRaises(ExternalAPIError):
+            geocode_county("1 Oak St", "Chicago", "IL", "60601")
+        self.census_result = {"result": {"addressMatches": [{"geographies": {}}]}}
+        with self.assertRaises(ExternalAPIError):
+            geocode_county("1 Oak St", "Chicago", "IL", "60601")
+
+
+class HudServiceTests(MockedAPIsMixin, SimpleTestCase):
+    def test_uses_the_entry_for_the_zip_code(self):
+        rent, area = get_fair_market_rent("17031", "60602", 2)
+        self.assertEqual((rent, area), (Decimal("1600"), "60602"))
+
+    def test_unknown_zip_falls_back_to_msa_level(self):
+        rent, area = get_fair_market_rent("17031", "99999", 2)
+        self.assertEqual((rent, area), (Decimal("1500"), "MSA level"))
+
+    def test_single_object_basicdata_is_handled(self):
+        self.hud_result = {"data": {"basicdata": hud_entry(None, 1234)}}
+        rent, area = get_fair_market_rent("17031", "60601", 2)
+        self.assertEqual((rent, area), (Decimal("1234"), "MSA level"))
+
+    def test_bedroom_mapping(self):
+        self.assertEqual(get_fair_market_rent("17031", "60601", 0)[0], Decimal("1000"))
+        self.assertEqual(get_fair_market_rent("17031", "60601", 1)[0], Decimal("1200"))
+        self.assertEqual(get_fair_market_rent("17031", "60601", 3)[0], Decimal("1900"))
+        # 4 or more bedrooms use Four-Bedroom.
+        self.assertEqual(get_fair_market_rent("17031", "60601", 4)[0], Decimal("2100"))
+        self.assertEqual(get_fair_market_rent("17031", "60601", 6)[0], Decimal("2100"))
+
+    def test_sends_county_plus_99999_token_header_and_timeout(self):
+        get_fair_market_rent("17031", "60601", 2)
+        call = self.hud_calls[0]
+        self.assertEqual(call.args[0], HUD_URL_START + "1703199999")
+        self.assertEqual(call.kwargs["headers"], {"Authorization": f"Bearer {TEST_TOKEN}"})
+        self.assertEqual(call.kwargs["timeout"], services.TIMEOUT_SECONDS)
+
+    def test_second_lookup_in_same_county_comes_from_cache(self):
+        get_fair_market_rent("17031", "60601", 2)
+        get_fair_market_rent("17031", "60602", 3)  # different zip and bedrooms, same county
+        self.assertEqual(len(self.hud_calls), 1)
+        get_fair_market_rent("17032", "60601", 2)  # a different county is a new HUD call
+        self.assertEqual(len(self.hud_calls), 2)
+
+    def test_failure_is_not_cached(self):
+        self.hud_result = requests.ConnectionError()
+        with self.assertRaises(ExternalAPIError):
+            get_fair_market_rent("17031", "60601", 2)
+        self.hud_result = hud_payload()  # HUD comes back
+        rent, _ = get_fair_market_rent("17031", "60601", 2)
+        self.assertEqual(rent, Decimal("1550"))
+        self.assertEqual(len(self.hud_calls), 2)
+
+    def test_bad_answers_raise_external_api_error(self):
+        for bad in [{"nope": 1}, {"data": {"basicdata": []}}, {"data": {"basicdata": "x"}}]:
+            cache.clear()
+            self.hud_result = bad
+            with self.assertRaises(ExternalAPIError, msg=str(bad)):
+                get_fair_market_rent("17031", "60601", 2)
+
+    def test_missing_token_makes_no_request(self):
+        with override_settings(HUD_API_TOKEN=""):
+            with self.assertRaises(ExternalAPIError):
+                get_fair_market_rent("17031", "60601", 2)
+        self.assertEqual(self.hud_calls, [])
+
+    def test_error_message_never_contains_the_token(self):
+        self.hud_result = requests.Timeout(f"Bearer {TEST_TOKEN}")  # even if a library leaked it
+        with self.assertRaises(ExternalAPIError) as caught:
+            get_fair_market_rent("17031", "60601", 2)
+        self.assertNotIn(TEST_TOKEN, str(caught.exception))
+
+
+class PropertyGeocodingTests(BaseSetup):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.landlord_a)
+
+    def test_create_saves_county_code(self):
+        response = self.client.post(PROPERTIES_URL, PROPERTY_DATA, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["county_code"], "17031")
+        self.assertEqual(Property.objects.get(pk=response.data["id"]).county_code, "17031")
+
+    def test_create_still_works_when_census_is_down(self):
+        self.census_result = requests.Timeout()
+        response = self.client.post(PROPERTIES_URL, PROPERTY_DATA, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.data["county_code"])
+
+    def test_create_with_no_census_match_leaves_county_empty(self):
+        self.census_result = CENSUS_NO_MATCH
+        response = self.client.post(PROPERTIES_URL, PROPERTY_DATA, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.data["county_code"])
+
+    def test_browser_cannot_set_county_code(self):
+        data = {**PROPERTY_DATA, "county_code": "99999"}
+        response = self.client.post(PROPERTIES_URL, data, format="json")
+        self.assertEqual(response.data["county_code"], "17031")
+
+    def test_update_without_address_change_does_not_call_census(self):
+        url = detail(PROPERTIES_URL, self.a1)
+        self.client.patch(url, {"monthly_rent": "1500.00"}, format="json")
+        # Sending the same address back is not a change either.
+        self.client.patch(url, {"address": self.a1.address}, format="json")
+        self.assertEqual(self.census_calls, [])
+
+    def test_update_with_address_change_updates_county_code(self):
+        self.census_result = census_payload("48201")
+        response = self.client.patch(detail(PROPERTIES_URL, self.a1), {"city": "Houston"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["county_code"], "48201")
+        # Only city was sent, so the other address parts came from the saved property.
+        params = self.census_calls[0].kwargs["params"]
+        self.assertEqual((params["street"], params["city"], params["zip"]), ("1 Oak St", "Houston", "60601"))
+
+    def test_update_with_address_change_and_census_down_clears_stale_county(self):
+        self.a1.county_code = "17031"
+        self.a1.save()
+        self.census_result = requests.ConnectionError()
+        response = self.client.patch(detail(PROPERTIES_URL, self.a1), {"address": "5 New St"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data["county_code"])
+
+
+class FairMarketRentTests(BaseSetup):
+    def setUp(self):
+        super().setUp()
+        self.url = f"{PROPERTIES_URL}{self.a1.pk}/fair-market-rent/"
+        self.a1.county_code = "17031"
+        self.a1.save()
+        self.client.force_authenticate(self.landlord_a)
+
+    def test_landlord_gets_rent_fmr_and_difference(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {
+            "monthly_rent": "1400.00", "fair_market_rent": "1550.00", "difference": "-150.00",
+            "fmr_area": "60601", "num_bedrooms": 2, "county_code": "17031", "message": None,
+        })
+
+    def test_unknown_zip_reports_msa_level(self):
+        self.a1.zip_code = "99999"
+        self.a1.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.data["fair_market_rent"], "1500.00")
+        self.assertEqual(response.data["fmr_area"], "MSA level")
+
+    def test_second_request_uses_the_cache(self):
+        self.client.get(self.url)
+        self.client.get(self.url)
+        self.assertEqual(len(self.hud_calls), 1)
+
+    def test_missing_county_is_looked_up_and_saved(self):
+        self.a1.county_code = None
+        self.a1.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.data["county_code"], "17031")
+        self.a1.refresh_from_db()
+        self.assertEqual(self.a1.county_code, "17031")
+
+    def test_hud_down_returns_200_with_message_not_500(self):
+        self.hud_result = requests.Timeout()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data["fair_market_rent"])
+        self.assertIsNone(response.data["difference"])
+        self.assertTrue(response.data["message"])
+        self.assertEqual(response.data["monthly_rent"], "1400.00")
+
+    def test_census_down_and_no_county_returns_200_with_message(self):
+        self.a1.county_code = None
+        self.a1.save()
+        for census in [requests.ConnectionError(), CENSUS_NO_MATCH]:
+            self.census_result = census
+            response = self.client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(response.data["fair_market_rent"])
+            self.assertTrue(response.data["message"])
+        self.assertEqual(self.hud_calls, [])
+
+    def test_response_never_contains_the_token(self):
+        for hud in [hud_payload(), requests.Timeout()]:
+            cache.clear()
+            self.hud_result = hud
+            self.assertNotIn(TEST_TOKEN, self.client.get(self.url).content.decode())
+
+    def test_tenant_gets_403(self):
+        self.client.force_authenticate(self.tenant_t)  # even for their own property
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.hud_calls, [])
+
+    def test_other_landlords_property_returns_404(self):
+        response = self.client.get(f"{PROPERTIES_URL}{self.b1.pk}/fair-market-rent/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_logged_out_gets_401(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url).status_code, 401)

@@ -13,6 +13,13 @@ class IsLandlordOrReadOnly(BasePermission):
         return request.user.role == User.Role.LANDLORD
 
 
+class IsLandlord(BasePermission):
+    # Landlords only, even for reads (IsLandlordOrReadOnly lets tenants read).
+    # Used on endpoints like fair-market-rent. A tenant gets 403.
+    def has_permission(self, request, view):
+        return request.user.role == User.Role.LANDLORD
+
+
 class MaintenanceRequestPermission(BasePermission):
     TENANT_FIELDS = {"subject", "description", "priority"}
     LANDLORD_FIELDS = {"status"}

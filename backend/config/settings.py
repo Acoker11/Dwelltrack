@@ -127,6 +127,10 @@ CACHES = {
     }
 }
 
+# HUD Fair Market Rents API token. Read from the environment only; never printed or logged.
+# .get() with "" (not ['...']) so Django still starts, and CI still passes, without a token.
+HUD_API_TOKEN = os.environ.get('HUD_API_TOKEN', '')
+
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
