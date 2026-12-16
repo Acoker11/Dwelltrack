@@ -21,4 +21,6 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     # Everything that starts with api/auth/ is handled by the accounts app.
     path('api/auth/', include('accounts.urls')),
+    
+    path("api/", include("properties.urls")),
 ]
