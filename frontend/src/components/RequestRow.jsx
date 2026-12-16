@@ -2,18 +2,7 @@ import { useState } from 'react'
 import client from '../api/client'
 import { parseError } from '../api/errors'
 import { formatDate } from '../format'
-
-const STATUSES = [
-  { value: 'open', label: 'Open' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'resolved', label: 'Resolved' },
-]
-
-const PRIORITY_STYLES = {
-  low: 'bg-gray-100 text-gray-700',
-  medium: 'bg-yellow-100 text-yellow-800',
-  urgent: 'bg-red-100 text-red-700',
-}
+import { PRIORITY_STYLES, STATUSES } from '../labels'
 
 // One maintenance request with the landlord's status dropdown.
 // onUpdated(updatedRequest) lets the page swap this request's data after a successful save.
