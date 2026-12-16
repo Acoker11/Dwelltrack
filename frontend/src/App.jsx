@@ -1,3 +1,19 @@
+import { Route, Routes } from 'react-router-dom'
+import { ProtectedRoute, PublicRoute, RoleRedirect } from './components/ProtectedRoute'
+import LandlordDashboard from './pages/LandlordDashboard'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import TenantDashboard from './pages/TenantDashboard'
+
 export default function App() {
-  return <h1 className="p-8 text-3xl font-bold text-blue-600">DwellTrack</h1>
+  return (
+    <Routes>
+      <Route path="/" element={<RoleRedirect />} />
+      <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+      <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+      <Route path="/landlord" element={<ProtectedRoute role="landlord"><LandlordDashboard /></ProtectedRoute>} />
+      <Route path="/tenant" element={<ProtectedRoute role="tenant"><TenantDashboard /></ProtectedRoute>} />
+      <Route path="*" element={<RoleRedirect />} />
+    </Routes>
+  )
 }
