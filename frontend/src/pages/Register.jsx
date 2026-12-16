@@ -75,7 +75,7 @@ export default function Register() {
           value={form.confirm_password} onChange={handleChange} error={errors.fields.confirm_password} />
         {role === 'tenant' && (
           <FormField label="Property code" name="property_code" value={form.property_code}
-            onChange={handleChange} error={errors.fields.property_code} placeholder="e.g. OAK-4821" />
+            onChange={handleChange} error={errors.fields.property_code} placeholder="e.g. DT-4F9A2C" />
         )}
         <button
           type="submit"

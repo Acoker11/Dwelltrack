@@ -22,7 +22,7 @@ Custom user model that extends Django's built-in user (`AbstractUser`).
 | owner | Link → User (landlord) | Yes | One landlord, many properties. Deleted if the landlord is deleted |
 | address | Text | Yes | |
 | city | Text | Yes | |
-| state | Text | Yes | |
+| state | Text | Yes | 2-letter US state code (50 states plus DC), checked by the API. Stored in uppercase |
 | zip_code | Text | Yes | Text, not a number, so leading zeros are kept |
 | square_feet | Whole number | No | Size of the apartment |
 | num_bedrooms | Whole number | Yes | Used for the HUD fair market rent lookup |

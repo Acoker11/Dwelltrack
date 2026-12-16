@@ -1,5 +1,15 @@
 from rest_framework import serializers
 from .models import Property, MaintenanceRequest
+
+# The 50 states plus DC. The frontend dropdown has its own copy (src/usStates.js).
+US_STATE_CODES = {
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN",
+    "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
+    "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT",
+    "VT", "VA", "WA", "WV", "WI", "WY",
+}
+
+
 class PropertySerializer(serializers.ModelSerializer):
     class Meta:
         model = Property
@@ -19,6 +29,13 @@ class PropertySerializer(serializers.ModelSerializer):
         ]
         
         read_only_fields = ["id", "owner", "property_code", "county_code"]
+
+    def validate_state(self, value):
+        # Store codes the same way every time: "il " becomes "IL".
+        code = value.strip().upper()
+        if code not in US_STATE_CODES:
+            raise serializers.ValidationError("Enter a valid 2-letter US state code, like IL.")
+        return code
         
 class MaintenanceRequestSerializer(serializers.ModelSerializer): 
     class Meta:

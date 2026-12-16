@@ -75,6 +75,8 @@ Login and logout details:
 
 When a property is created or its address changes, Django calls the **Census Geocoder** to fill in `county_code`.
 
+`state` must be a 2-letter US state code (the 50 states plus DC). Lowercase is accepted and stored in uppercase (`il` becomes `IL`). Anything else, such as `Illinois` or `XX`, returns **400** with the error under `state`.
+
 Fair market rent response:
 
 ```json

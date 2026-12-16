@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import { ProtectedRoute, PublicRoute, RoleRedirect } from './components/ProtectedRoute'
 import LandlordDashboard from './pages/LandlordDashboard'
 import Login from './pages/Login'
+import PropertyEdit from './pages/PropertyEdit'
+import PropertyNew from './pages/PropertyNew'
 import Register from './pages/Register'
 import TenantDashboard from './pages/TenantDashboard'
 
@@ -12,6 +14,8 @@ export default function App() {
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/landlord" element={<ProtectedRoute role="landlord"><LandlordDashboard /></ProtectedRoute>} />
+      <Route path="/landlord/properties/new" element={<ProtectedRoute role="landlord"><PropertyNew /></ProtectedRoute>} />
+      <Route path="/landlord/properties/:id/edit" element={<ProtectedRoute role="landlord"><PropertyEdit /></ProtectedRoute>} />
       <Route path="/tenant" element={<ProtectedRoute role="tenant"><TenantDashboard /></ProtectedRoute>} />
       <Route path="*" element={<RoleRedirect />} />
     </Routes>

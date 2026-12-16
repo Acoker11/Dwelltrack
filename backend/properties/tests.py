@@ -71,6 +71,29 @@ class PropertyLandlordTests(BaseSetup):
         data = {**PROPERTY_DATA, "rent_due_day": 40}
         self.assertEqual(self.client.post(PROPERTIES_URL, data, format="json").status_code, 400)
 
+    def test_create_rejects_invalid_state(self):
+        self.client.force_authenticate(self.landlord_a)
+        # A full name, a made-up code, a 3-letter code and a blank are all rejected.
+        for bad in ["Illinois", "XX", "ILL", ""]:
+            response = self.client.post(PROPERTIES_URL, {**PROPERTY_DATA, "state": bad}, format="json")
+            self.assertEqual(response.status_code, 400, bad)
+            self.assertIn("state", response.data, bad)
+        self.assertFalse(Property.objects.filter(address="9 Elm St").exists())
+
+    def test_create_accepts_dc_and_normalizes_lowercase_state(self):
+        self.client.force_authenticate(self.landlord_a)
+        response = self.client.post(PROPERTIES_URL, {**PROPERTY_DATA, "state": " dc "}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["state"], "DC")
+
+    def test_update_rejects_invalid_state(self):
+        self.client.force_authenticate(self.landlord_a)
+        url = detail(PROPERTIES_URL, self.a1)
+        self.assertEqual(self.client.patch(url, {"state": "Illinois"}, format="json").status_code, 400)
+        self.a1.refresh_from_db()
+        self.assertEqual(self.a1.state, "IL")  # unchanged
+        self.assertEqual(self.client.patch(url, {"state": "TX"}, format="json").status_code, 200)
+
     def test_update_own_property(self):
         self.client.force_authenticate(self.landlord_a)
         response = self.client.patch(detail(PROPERTIES_URL, self.a1), {"monthly_rent": "1500.00"}, format="json")
