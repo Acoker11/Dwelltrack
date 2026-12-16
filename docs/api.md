@@ -60,7 +60,7 @@ Login and logout details:
 - **Login:** a missing email or password returns **400**. A wrong email or password returns **401**.
 - **Logout:** the body is `{"refresh": "..."}`. The `refresh` token is blacklisted and can't be used again. A missing, invalid, expired, already-used or someone else's `refresh` token returns **400**.
 
-`PATCH /api/auth/me/` can't change `role` or `property`. To change the password, send both `password` and `confirm_password`; a mismatch returns **400**.
+`PATCH /api/auth/me/` can't change `role` or `property`. To change the password, send `current_password`, `password` and `confirm_password`. A missing or wrong `current_password`, or a mismatch, returns **400**. Changing only your name or email doesn't need `current_password`.
 
 ## Properties
 
@@ -100,6 +100,13 @@ If HUD is unavailable, `fair_market_rent` is `null` and the page still loads.
 
 Status moves **open → in_progress → resolved**. When it becomes `resolved`, `resolved_time` is set automatically.
 
+Role rules for maintenance requests:
+
+- Sending a field your role can't change returns **403**. For example, a tenant sending `status`, or a landlord sending `subject`.
+- A tenant editing or deleting a request that isn't `open` gets **403**.
+- A tenant who isn't linked to a property (because it was deleted) gets **400** on POST.
+- `PUT` isn't supported; use `PATCH` (**405**).
+
 Create request:
 
 ```json
@@ -110,7 +117,7 @@ Create request:
 }
 ```
 
-The tenant doesn't send `property` or `submitted_by`. Django fills both in from the logged-in tenant.
+The tenant doesn't send `property`, `submitted_by` or `status`. Django fills in `property` and `submitted_by` from the logged-in tenant and always starts `status` as `open`. If they're sent anyway, they're ignored.
 
 ## External APIs (called only from Django)
 

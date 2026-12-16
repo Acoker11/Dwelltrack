@@ -251,9 +251,12 @@ class MeTests(APITestCase):
     def test_patch_password_is_hashed_and_works_for_login(self):
         self.client.force_authenticate(self.user)
         new = 'An0ther-Str0ng-Pass'
-        response = self.client.patch(ME_URL, {'password': new, 'confirm_password': new}, format='json')
+        response = self.client.patch(
+            ME_URL, {'password': new, 'confirm_password': new, 'current_password': PASSWORD}, format='json'
+        )
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('password', response.data)
+        self.assertNotIn('current_password', response.data)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(new))
         # The new password logs in; the old one no longer does.
@@ -262,6 +265,31 @@ class MeTests(APITestCase):
         self.assertEqual(good.status_code, 200)
         old = self.client.post(LOGIN_URL, {'email': 'maria@example.com', 'password': PASSWORD}, format='json')
         self.assertEqual(old.status_code, 401)
+
+    def test_patch_password_without_current_password_is_rejected(self):
+        self.client.force_authenticate(self.user)
+        new = 'An0ther-Str0ng-Pass'
+        response = self.client.patch(ME_URL, {'password': new, 'confirm_password': new}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('current_password', response.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_patch_password_with_wrong_current_password_is_rejected(self):
+        self.client.force_authenticate(self.user)
+        new = 'An0ther-Str0ng-Pass'
+        response = self.client.patch(
+            ME_URL, {'password': new, 'confirm_password': new, 'current_password': 'Wr0ng-Pass-1234'}, format='json'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('current_password', response.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_patch_name_does_not_need_current_password(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.patch(ME_URL, {'first_name': 'Maria'}, format='json')
+        self.assertEqual(response.status_code, 200)
 
     def test_patch_name_of_only_spaces_is_rejected(self):
         self.client.force_authenticate(self.user)
@@ -273,12 +301,17 @@ class MeTests(APITestCase):
 
     def test_patch_password_mismatch_is_rejected(self):
         self.client.force_authenticate(self.user)
-        response = self.client.patch(ME_URL, {'password': 'An0ther-Str0ng-Pass', 'confirm_password': 'x'}, format='json')
+        response = self.client.patch(
+            ME_URL, {'password': 'An0ther-Str0ng-Pass', 'confirm_password': 'x', 'current_password': PASSWORD},
+            format='json',
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_patch_password_without_confirm_is_rejected(self):
         self.client.force_authenticate(self.user)
-        response = self.client.patch(ME_URL, {'password': 'An0ther-Str0ng-Pass'}, format='json')
+        response = self.client.patch(
+            ME_URL, {'password': 'An0ther-Str0ng-Pass', 'current_password': PASSWORD}, format='json'
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_patch_duplicate_email_is_rejected(self):
@@ -299,7 +332,10 @@ class MeTests(APITestCase):
 
     def test_patch_weak_password_is_rejected(self):
         self.client.force_authenticate(self.user)
-        response = self.client.patch(ME_URL, {'password': '12345678', 'confirm_password': '12345678'}, format='json')
+        response = self.client.patch(
+            ME_URL, {'password': '12345678', 'confirm_password': '12345678', 'current_password': PASSWORD},
+            format='json',
+        )
         self.assertEqual(response.status_code, 400)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(PASSWORD))  # the old password still works

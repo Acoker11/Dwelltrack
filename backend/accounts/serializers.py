@@ -86,12 +86,14 @@ class UserSerializer(serializers.ModelSerializer):
     # Optional: only needed when the user wants to change their password.
     password = serializers.CharField(write_only=True, required=False)
     confirm_password = serializers.CharField(write_only=True, required=False)
+    # Proves it's really the account owner (not someone at an unlocked laptop) changing the password.
+    current_password = serializers.CharField(write_only=True, required=False)
 
     class Meta:
         model = User
         fields = [
             'id', 'first_name', 'last_name', 'email', 'role', 'property',
-            'password', 'confirm_password',
+            'password', 'confirm_password', 'current_password',
         ]
         # A user can never change their own role or property through this endpoint.
         read_only_fields = ['id', 'role', 'property']
@@ -109,10 +111,17 @@ class UserSerializer(serializers.ModelSerializer):
         if 'password' in attrs or 'confirm_password' in attrs:
             if attrs.get('password') != attrs.get('confirm_password'):
                 raise serializers.ValidationError({'confirm_password': 'Passwords do not match.'})
+            current = attrs.get('current_password')
+            if not current:
+                raise serializers.ValidationError({'current_password': 'Required to change your password.'})
+            # check_password hashes what was typed and compares it to the stored hash.
+            if not self.instance.check_password(current):
+                raise serializers.ValidationError({'current_password': 'Current password is incorrect.'})
         return attrs
 
     def update(self, instance, validated_data):
         validated_data.pop('confirm_password', None)
+        validated_data.pop('current_password', None)
         password = validated_data.pop('password', None)
         if password:
             # set_password hashes it; super().update() below saves the user.
