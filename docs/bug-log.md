@@ -170,10 +170,10 @@ Newest entries go at the bottom of each section. Use the template at the end for
 ## Phase 8: CI (Dec 16)
 
 ### 25. 🔵 CI failed with `429 Too Many Requests` pulling `postgres`
-- **Symptom:** The GitHub Actions backend job failed while starting the service containers: Docker Hub returned 429 Too Many Requests.
-- **Cause:** Docker Hub limits anonymous image pulls per IP address, and GitHub's shared runners hit that limit often. It wasn't a mistake in my workflow logic.
-- **Fix:** Pointed the service images at AWS's public mirror of the official images: `public.ecr.aws/docker/library/postgres:16` and `public.ecr.aws/docker/library/redis:7`.
-- **Lesson:** CI runs on shared machines, so pulls from Docker Hub can be rate-limited. Use a mirror (or log in to Docker Hub) when you see 429.
+- **Symptom:** CI failed at the **"Initialize containers"** step with Docker Hub `429 Too Many Requests`.
+- **Cause:** Docker Hub rate-limits image pulls, and GitHub's shared machines hit that limit often. It wasn't my code.
+- **Fix:** Pulled the images from the AWS public mirror: `public.ecr.aws/docker/library/postgres:16` and `public.ecr.aws/docker/library/redis:7`.
+- **Lesson:** Read which step failed (a failure in "Initialize containers" happens before any of my code runs). Re-running a job repeats the old commit; only a push tests the new code.
 
 ---
 
