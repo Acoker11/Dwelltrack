@@ -7,6 +7,7 @@ import { parseError } from './errors'
 //   error:   null, or { status, message } (status is undefined if the server was unreachable)
 //   data:    the JSON the API sent back, or null
 //   reload:  call it to fetch again (for a "Try again" button)
+//   setData: replace the data yourself, e.g. after a PATCH, without asking the server again
 export default function useFetch(url) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -37,5 +38,5 @@ export default function useFetch(url) {
     }
   }, [url, attempt])
 
-  return { data, loading, error, reload: () => setAttempt((n) => n + 1) }
+  return { data, setData, loading, error, reload: () => setAttempt((n) => n + 1) }
 }
