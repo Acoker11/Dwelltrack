@@ -4,6 +4,7 @@ from unittest.mock import patch
 import requests
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
+from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APITestCase
 
 from accounts.models import User
@@ -524,6 +525,35 @@ class HudServiceTests(MockedAPIsMixin, SimpleTestCase):
             with self.assertRaises(ExternalAPIError, msg=str(bad)):
                 get_fair_market_rent("17031", "60601", 2)
 
+    def test_non_dict_entry_is_rejected_and_not_cached(self):
+        self.hud_result = {"data": {"basicdata": [hud_entry("60601", 1550), "oops", 5]}}
+        with self.assertRaises(ExternalAPIError):
+            get_fair_market_rent("17031", "60601", 2)
+        self.hud_result = hud_payload()
+        self.assertEqual(get_fair_market_rent("17031", "60601", 2)[0], Decimal("1550"))
+
+    def test_nan_and_infinity_are_rejected(self):
+        for bad in [float("nan"), float("inf"), "NaN", None, "abc"]:
+            cache.clear()
+            self.hud_result = {"data": {"basicdata": [hud_entry("60601", bad)]}}
+            with self.assertRaises(ExternalAPIError, msg=str(bad)):
+                get_fair_market_rent("17031", "60601", 2)
+
+    def test_single_entry_for_another_zip_is_reported_as_msa_level(self):
+        self.hud_result = {"data": {"basicdata": [hud_entry("60699", 1700)]}}
+        rent, area = get_fair_market_rent("17031", "60601", 2)
+        self.assertEqual((rent, area), (Decimal("1700"), "MSA level"))
+
+    def test_redis_down_acts_like_a_cache_miss(self):
+        with patch("properties.services.cache.get", side_effect=RedisConnectionError()), \
+                patch("properties.services.cache.set", side_effect=RedisConnectionError()):
+            rent, area = get_fair_market_rent("17031", "60601", 2)
+        self.assertEqual((rent, area), (Decimal("1550"), "60601"))
+
+    def test_token_variable_is_marked_sensitive(self):
+        # Django hides "headers" from debug pages and error reports.
+        self.assertEqual(services._fetch_hud_entries.sensitive_variables, ("headers",))
+
     def test_missing_token_makes_no_request(self):
         with override_settings(HUD_API_TOKEN=""):
             with self.assertRaises(ExternalAPIError):
@@ -651,6 +681,25 @@ class FairMarketRentTests(BaseSetup):
             cache.clear()
             self.hud_result = hud
             self.assertNotIn(TEST_TOKEN, self.client.get(self.url).content.decode())
+
+    def test_redis_down_still_returns_200_with_the_rent(self):
+        with patch("properties.services.cache.get", side_effect=RedisConnectionError()), \
+                patch("properties.services.cache.set", side_effect=RedisConnectionError()):
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["fair_market_rent"], "1550.00")
+
+    def test_odd_hud_numbers_return_200_with_message_not_500(self):
+        for bad in [float("nan"), float("inf")]:
+            cache.clear()
+            self.hud_result = {"data": {"basicdata": [hud_entry("60601", bad)]}}
+            response = self.client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(response.data["difference"])
+            self.assertTrue(response.data["message"])
+
+    def test_nonexistent_property_returns_404(self):
+        self.assertEqual(self.client.get(f"{PROPERTIES_URL}999999/fair-market-rent/").status_code, 404)
 
     def test_tenant_gets_403(self):
         self.client.force_authenticate(self.tenant_t)  # even for their own property

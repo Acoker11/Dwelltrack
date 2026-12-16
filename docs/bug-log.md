@@ -177,6 +177,22 @@ Newest entries go at the bottom of each section. Use the template at the end for
 
 ---
 
+## Phase 9: External APIs, Census and HUD (Dec 16)
+
+### 26. 🔴 Redis down would have caused a 500 on fair-market-rent (caught by the api-reviewer agent)
+- **Symptom:** Not seen at runtime. The reviewer found it by reading the code: `docs/api.md` promises a 200 (never a 500) when something outside is down, but if Redis was down, `cache.get` raised a Redis connection error and the landlord would have seen a 500.
+- **Cause:** The view only caught `ExternalAPIError`. A Redis error is a different exception type, so it escaped. I had thought of Census and HUD being down, but not the cache itself.
+- **Fix:** Two small helpers, `_cache_get` and `_cache_set`, catch `RedisError`. A failed read counts as a cache miss (call HUD); a failed write is skipped. Tests patch the cache to raise.
+- **Lesson:** Every dependency can fail, including the one that exists to make things faster. A cache failing should make the app slower, not break it. Catch the specific error (`RedisError`), not a bare `Exception`, so real bugs still show up.
+
+### 27. 🔴 `NaN` or non-dict data from HUD would have caused a 500 (caught by the api-reviewer agent)
+- **Symptom:** Not seen at runtime; found in review. If HUD sent a rent of `NaN` or `Infinity`, `money()` would crash on `.quantize()` with `InvalidOperation`. A list item that wasn't a dict would crash with `AttributeError` or `TypeError`.
+- **Cause:** `Decimal("NaN")` is a valid Decimal, so my `except InvalidOperation` around the conversion never fired. The crash came later, in the view. I also trusted the shape of HUD's list, and I cached it before checking it, so one bad answer could have stayed in Redis for 7 days.
+- **Fix:** Check every entry is a dict before caching, reject non-finite rents with `is_finite()`, and return the `message` response (200) instead of crashing. Tests cover `NaN`, `Infinity`, `None`, text and non-dict entries.
+- **Lesson:** Outside data is user input. Validate its shape before using or caching it, and remember "parses without error" is not the same as "valid".
+
+---
+
 ## Security incidents
 
 ### S1. 🟠 Secrets visible in screenshots

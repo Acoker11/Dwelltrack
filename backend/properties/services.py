@@ -8,6 +8,8 @@ from decimal import Decimal, InvalidOperation
 import requests
 from django.conf import settings
 from django.core.cache import cache
+from django.views.decorators.debug import sensitive_variables
+from redis.exceptions import RedisError
 
 CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/geographies/address"
 
@@ -67,11 +69,32 @@ HUD_CACHE_SECONDS = 7 * 24 * 60 * 60
 BEDROOM_KEYS = ["Efficiency", "One-Bedroom", "Two-Bedroom", "Three-Bedroom", "Four-Bedroom"]
 
 
+def _cache_get(key):
+    # If Redis is down, act as if nothing was cached and ask HUD. Never fail the request.
+    try:
+        return cache.get(key)
+    except RedisError:
+        return None
+
+
+def _cache_set(key, value):
+    # If Redis is down, skip saving. The answer is still returned to the landlord.
+    try:
+        cache.set(key, value, HUD_CACHE_SECONDS)
+    except RedisError:
+        pass
+
+
+# Tell Django to hide "headers" (it holds the token) if an unexpected crash ever shows
+# the local variables on the debug page or in an error report.
+@sensitive_variables("headers")
 def _fetch_hud_entries(county_code):
     """Ask HUD for one county. Returns a list of entries (one per zip code, plus "MSA level").
 
     Security: the token is only ever placed in the request headers. Error messages below are
-    fixed text and never include the headers, and this module does no logging.
+    fixed text and never include the headers (keep it that way: never put request data in an
+    ExternalAPIError message, because the view sends that message to the browser).
+    This module does no logging.
     """
     if not settings.HUD_API_TOKEN:
         raise ExternalAPIError("HUD fair market rent is not configured.")
@@ -89,7 +112,12 @@ def _fetch_hud_entries(county_code):
     # Some counties send a list (one entry per zip code); others send a single object.
     if isinstance(basicdata, dict):
         basicdata = [basicdata]
-    if not isinstance(basicdata, list) or not basicdata:
+    # Check the shape now, before caching, so a bad answer can't sit in Redis for 7 days.
+    if (
+        not isinstance(basicdata, list)
+        or not basicdata
+        or not all(isinstance(entry, dict) for entry in basicdata)
+    ):
         raise ExternalAPIError("HUD sent an unexpected answer.")
     return basicdata
 
@@ -108,16 +136,16 @@ def _pick_entry(entries, zip_code):
 
 
 def get_fair_market_rent(county_code, zip_code, num_bedrooms):
-    """Return (fair_market_rent, area_used). area_used is the zip code or "MSA level".
+    """Return (fair_market_rent, area_used). area_used is this property's zip code or "MSA level".
 
     The cache is per county: one HUD call serves every property in that county.
     Raises ExternalAPIError if HUD is unavailable or sends something unexpected.
     """
     key = f"hud_fmr:{county_code}"
-    entries = cache.get(key)  # None means "not cached yet"
+    entries = _cache_get(key)  # None means "not cached yet"
     if entries is None:
         entries = _fetch_hud_entries(county_code)  # raises on failure, so failures are never cached
-        cache.set(key, entries, HUD_CACHE_SECONDS)
+        _cache_set(key, entries)
 
     entry = _pick_entry(entries, zip_code)
     bedroom_key = BEDROOM_KEYS[min(num_bedrooms, 4)]
@@ -126,5 +154,10 @@ def get_fair_market_rent(county_code, zip_code, num_bedrooms):
         rent = Decimal(str(entry[bedroom_key]))
     except (KeyError, InvalidOperation) as exc:
         raise ExternalAPIError("HUD sent an unexpected answer.") from exc
-    # A one-object response has no zip_code, and is a metro-level figure.
-    return rent, entry.get("zip_code", "MSA level")
+    # "NaN" and "Infinity" are valid Decimals but not valid rents.
+    if not rent.is_finite():
+        raise ExternalAPIError("HUD sent an unexpected answer.")
+    # Say "zip code" only when the figure really is for this zip code; anything else
+    # (the "MSA level" entry, a one-object answer, or a single entry for another zip) is area-wide.
+    area = zip_code if str(entry.get("zip_code")) == zip_code else "MSA level"
+    return rent, area

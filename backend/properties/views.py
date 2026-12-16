@@ -100,6 +100,8 @@ class PropertyViewSet(viewsets.ModelViewSet):
             )
         except ExternalAPIError as exc:
             # Census or HUD is down: still 200, with a clear message instead of a 500.
+            # Safe to send to the browser only because ExternalAPIError messages are fixed text
+            # in services.py. Never put request data (headers, token) in one.
             result["message"] = str(exc)
         else:
             result["fair_market_rent"] = money(rent)
@@ -139,13 +141,13 @@ class MaintenanceRequestViewSet(viewsets.ModelViewSet):
                     queryset = queryset.none()
         return queryset
 
-    def perform_create(self, serializers):
+    def perform_create(self, serializer):
         user = self.request.user
         # A tenant whose property was deleted (SET_NULL) has nowhere to file a request.
         if user.property is None:
             raise ValidationError({"property": "You are not linked to a property."})
         # The server sets these three; anything the browser sent for them is overridden.
-        serializers.save(
+        serializer.save(
             submitted_by=user,
             property=user.property,
             status=MaintenanceRequest.Status.OPEN,

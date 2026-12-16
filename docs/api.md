@@ -71,9 +71,11 @@ Login and logout details:
 | `/api/properties/{id}/` | GET | One of their properties | Their own property only | 200, 404 |
 | `/api/properties/{id}/` | PUT, PATCH | Updates their property | Not allowed | 200, 400, 403, 404 |
 | `/api/properties/{id}/` | DELETE | Deletes their property and its requests | Not allowed | 204, 403, 404 |
-| `/api/properties/{id}/fair-market-rent/` | GET | HUD fair market rent for the property's county and bedrooms, cached in Redis | Not allowed | 200, 403, 404 |
+| `/api/properties/{id}/fair-market-rent/` | GET | Rent compared with the HUD fair market rent for the property's county, zip code and bedrooms; HUD results are cached in Redis | Not allowed | 200, 403, 404 |
 
-When a property is created or its address changes, Django calls the **Census Geocoder** to fill in `county_code`.
+When a property is created, or its `address`, `city`, `state` or `zip_code` changes, Django calls the **Census Geocoder** to fill in `county_code`. `county_code` is read-only; the browser can't set it. Editing anything else (like the rent) doesn't call Census.
+
+If Census is down or can't find the address, the property is **still saved** with `county_code` empty (`null`). If an address change can't be geocoded, the old `county_code` is cleared too, because it would be wrong. The fair-market-rent endpoint tries Census again when `county_code` is empty.
 
 `state` must be a 2-letter US state code (the 50 states plus DC). Lowercase is accepted and stored in uppercase (`il` becomes `IL`). Anything else, such as `Illinois` or `XX`, returns **400** with the error under `state`.
 
@@ -83,12 +85,20 @@ Fair market rent response:
 {
   "monthly_rent": "1400.00",
   "fair_market_rent": "1550.00",
+  "difference": "-150.00",
+  "fmr_area": "60601",
   "num_bedrooms": 2,
-  "county_code": "17031"
+  "county_code": "17031",
+  "message": null
 }
 ```
 
-If HUD is unavailable, `fair_market_rent` is `null` and the page still loads.
+- `difference` is `monthly_rent` minus `fair_market_rent`. A negative number means the rent is below the fair market rent.
+- `fmr_area` says which HUD figure was used: the property's own zip code, or `"MSA level"` for any area-wide figure (HUD has no figure for that zip code, or sent only one figure for the whole area). It is never a zip code other than the property's.
+- Bedrooms: 0 is Efficiency, 1 to 3 are One- to Three-Bedroom, and 4 or more use Four-Bedroom.
+- A tenant gets **403**. Another landlord's property gets **404**.
+
+If HUD or Census is down, can't find the address, or sends a reply we can't read, the response is still **200** (never a 500). `fair_market_rent`, `difference` and `fmr_area` are `null`, and `message` explains why in plain words, for example `"HUD fair market rent data is unavailable."`. `monthly_rent` is still returned, so the page still loads.
 
 ## Maintenance requests
 
@@ -126,6 +136,9 @@ The tenant doesn't send `property`, `submitted_by` or `status`. Django fills in 
 | API | Used for | Cached in Redis |
 | --- | --- | --- |
 | US Census Geocoder | Turns a property's address into its county code | No; stored once on the property |
-| HUD Fair Market Rents | Fair market rent by county and bedroom count | Yes; it changes once a year |
+| HUD Fair Market Rents | Fair market rent by county, zip code and bedroom count | Yes; it changes once a year |
 
-The HUD API token lives in `.env` as `HUD_API_TOKEN` and is never sent to the browser.
+- Both calls have a **5-second timeout**.
+- If Redis is down, the cache is skipped (treated as a miss) and the request still works; it just calls HUD every time.
+- **HUD cache:** one entry per county, key `hud_fmr:{county_code}`, kept for **7 days**. It holds every zip code and bedroom count for that county, so one HUD call serves all properties there. Failed calls are never cached.
+- The HUD API token lives in `.env` as `HUD_API_TOKEN`. It is sent to HUD from Django only, never sent to the browser, and never logged or included in error messages.
