@@ -250,3 +250,73 @@ class RequestLandlordTests(BaseSetup):
         url = detail(REQUESTS_URL, self.other_req)
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.patch(url, {"status": "resolved"}, format="json").status_code, 404)
+
+
+class RequestFilterTests(BaseSetup):
+    # Landlord A has two properties: A1 (an open and a resolved request) and A2 (one open request).
+    def setUp(self):
+        super().setUp()
+        self.a2 = make_property(self.landlord_a, address="3 Maple St")
+        self.open_a1 = make_request(self.a1, self.tenant_t, status="open")
+        self.resolved_a1 = make_request(self.a1, self.tenant_t, status="resolved")
+        self.open_a2 = make_request(self.a2, self.tenant_t, status="open")
+        self.other_req = make_request(self.b1, self.tenant_u, status="open")
+
+    def ids(self, response):
+        return sorted(r["id"] for r in response.data)
+
+    def test_landlord_filters_by_status(self):
+        self.client.force_authenticate(self.landlord_a)
+        response = self.client.get(REQUESTS_URL, {"status": "open"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.ids(response), sorted([self.open_a1.pk, self.open_a2.pk]))
+
+    def test_landlord_filters_by_property(self):
+        self.client.force_authenticate(self.landlord_a)
+        response = self.client.get(REQUESTS_URL, {"property": self.a1.pk})
+        self.assertEqual(self.ids(response), sorted([self.open_a1.pk, self.resolved_a1.pk]))
+
+    def test_landlord_filters_by_property_and_status(self):
+        self.client.force_authenticate(self.landlord_a)
+        response = self.client.get(REQUESTS_URL, {"property": self.a1.pk, "status": "resolved"})
+        self.assertEqual(self.ids(response), [self.resolved_a1.pk])
+
+    def test_other_landlords_property_id_returns_empty_list(self):
+        self.client.force_authenticate(self.landlord_a)
+        response = self.client.get(REQUESTS_URL, {"property": self.b1.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
+    def test_non_numeric_property_returns_empty_list(self):
+        self.client.force_authenticate(self.landlord_a)
+        response = self.client.get(REQUESTS_URL, {"property": "abc"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
+    def test_tenant_filters_by_status_within_own_requests(self):
+        self.client.force_authenticate(self.tenant_t)
+        response = self.client.get(REQUESTS_URL, {"status": "resolved"})
+        self.assertEqual(self.ids(response), [self.resolved_a1.pk])
+
+    def test_tenant_cannot_use_property_filter_to_see_others(self):
+        self.client.force_authenticate(self.tenant_t)
+        response = self.client.get(REQUESTS_URL, {"property": self.b1.pk})
+        self.assertNotIn(self.other_req.pk, self.ids(response))
+        # The filter is ignored for tenants, so they still get all of their own requests.
+        self.assertEqual(
+            self.ids(response),
+            sorted([self.open_a1.pk, self.resolved_a1.pk, self.open_a2.pk]),
+        )
+
+    def test_odd_property_values_return_empty_list_not_500(self):
+        self.client.force_authenticate(self.landlord_a)
+        # "\u00b2" is a superscript two: str.isdigit() says yes, but it is not a real number.
+        for value in ["\u00b2", "99999999999999999999", "-1", "1.5"]:
+            response = self.client.get(REQUESTS_URL, {"property": value})
+            self.assertEqual(response.status_code, 200, value)
+            self.assertEqual(response.data, [], value)
+
+    def test_filter_does_not_affect_detail_url(self):
+        self.client.force_authenticate(self.landlord_a)
+        url = detail(REQUESTS_URL, self.resolved_a1)
+        self.assertEqual(self.client.get(url, {"status": "open"}).status_code, 200)

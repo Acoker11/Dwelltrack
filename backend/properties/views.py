@@ -30,9 +30,28 @@ class MaintenanceRequestViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        # Ownership rule first: these are the only rows this user may ever see.
         if user.role == "landlord":
-            return MaintenanceRequest.objects.filter(property__owner=user)
-        return MaintenanceRequest.objects.filter(submitted_by=user)
+            queryset = MaintenanceRequest.objects.filter(property__owner=user)
+        else:
+            queryset = MaintenanceRequest.objects.filter(submitted_by=user)
+
+        # Optional filters (docs/api.md) apply to the list only, so a detail URL never changes.
+        # They narrow the rows above; they can never add rows the user doesn't own.
+        if self.action == "list":
+            status = self.request.query_params.get("status")
+            if status:
+                queryset = queryset.filter(status=status)
+
+            # ?property= is landlord-only. Anything that isn't a plain number matches nothing.
+            # (isdecimal, not isdigit: isdigit also accepts characters like "²" that int() rejects.)
+            property_id = self.request.query_params.get("property")
+            if property_id and user.role == "landlord":
+                if property_id.isdecimal():
+                    queryset = queryset.filter(property_id=property_id)
+                else:
+                    queryset = queryset.none()
+        return queryset
 
     def perform_create(self, serializers):
         user = self.request.user
