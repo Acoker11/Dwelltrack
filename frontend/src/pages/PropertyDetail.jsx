@@ -78,7 +78,7 @@ export default function PropertyDetail() {
           <p>
             <span className="text-sm text-gray-600">Property code</span>
             <br />
-            <span className="font-mono text-lg font-bold">{p.property_code}</span>
+            <span data-testid="property-code" className="font-mono text-lg font-bold">{p.property_code}</span>
           </p>
           <button onClick={copyCode} className="rounded border border-blue-600 px-3 py-1 text-blue-700">
             {copyState === 'copied' ? 'Copied!' : 'Copy'}
