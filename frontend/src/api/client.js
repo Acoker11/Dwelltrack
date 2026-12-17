@@ -1,7 +1,9 @@
 import axios from 'axios'
 import { clearTokens, getAccess, getRefresh, setTokens } from './tokens'
 
-const baseURL = import.meta.env.VITE_API_URL
+// Dev: http://localhost:8000 (set in docker-compose.yml). Production build: not set, so '' and
+// every call goes to /api/... on the same host the page came from (Nginx forwards it to Django).
+const baseURL = import.meta.env.VITE_API_URL ?? ''
 
 // The instance every page uses. It carries our interceptors.
 const client = axios.create({ baseURL })
