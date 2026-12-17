@@ -80,9 +80,12 @@ REST_FRAMEWORK = {
         'user': os.environ.get('THROTTLE_USER_RATE', '1000/day'),
         'auth': os.environ.get('THROTTLE_AUTH_RATE', '20/min'),
     },
-    # NUM_PROXIES is left at its default for now (no Nginx yet, so the server sees the real
-    # client IP). When Nginx is added, set it to 1 and have Nginx send X-Forwarded-For,
-    # otherwise every client would look like Nginx's IP and share one "auth" bucket.
+    # How many proxies sit in front of Django. In production Nginx is in front, so every request
+    # arrives from Nginx's IP; without this, all clients would share one "auth" bucket.
+    # With 1, DRF reads the real client IP from the X-Forwarded-For header that Nginx sets.
+    # Only docker-compose.prod.yml sets NUM_PROXIES=1. In dev there is no proxy, so it stays
+    # None and DRF ignores X-Forwarded-For (otherwise a client could fake it to dodge the limit).
+    'NUM_PROXIES': int(os.environ['NUM_PROXIES']) if os.environ.get('NUM_PROXIES') else None,
 }
 
 # JWT settings. The access token lasts 30 minutes (SimpleJWT's default is 5);
@@ -102,13 +105,6 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-]
-
-# The browser only lets React (port 5173) call Django (port 8000) if Django says so.
-# Tokens travel in the Authorization header, not cookies, so credentials are not needed.
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -193,6 +189,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Where `collectstatic` copies every app's static files (the admin's CSS/JS) in production.
+# Django doesn't serve files when DEBUG is False; Nginx serves this folder at /static/.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email

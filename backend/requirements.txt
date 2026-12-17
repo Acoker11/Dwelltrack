@@ -1,8 +1,8 @@
-Django
-djangorestframework
-djangorestframework-simplejwt
-psycopg[binary]
-requests
-redis
-django-cors-headers
-gunicorn
+Django==6.1.4
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+psycopg[binary]==3.3.10
+requests==2.34.2
+redis==8.2.0
+django-cors-headers==4.9.0
+gunicorn==27.0.1

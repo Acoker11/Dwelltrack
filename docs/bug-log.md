@@ -193,6 +193,16 @@ Newest entries go at the bottom of each section. Use the template at the end for
 
 ---
 
+## Phase 10: Production setup (Dec 17)
+
+### 28. 🟡 `CORS_ALLOWED_ORIGINS` env var was silently ignored (found while planning the production setup)
+- **Symptom:** Not seen at runtime. Setting `CORS_ALLOWED_ORIGINS` in `.env` changed nothing; Django always allowed only `localhost:5173` and `127.0.0.1:5173`.
+- **Cause:** `settings.py` assigned `CORS_ALLOWED_ORIGINS` twice: first from the env var with `env_list(...)`, then lower in the file as a hard-coded list (left over from the frontend phase). Python runs the file top to bottom, so the second assignment won.
+- **Fix:** Deleted the hard-coded block. The `env_list` version (default `http://localhost:5173`) is now the only one.
+- **Lesson:** A settings file is just Python: the last assignment wins. When a setting "doesn't change", search the file for the name to check it isn't set twice.
+
+---
+
 ## Security incidents
 
 ### S1. 🟠 Secrets visible in screenshots
