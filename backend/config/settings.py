@@ -57,6 +57,22 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Rate limiting. Every view is limited per logged-in user by default ("user" rate).
+    # The public auth views (register, login, token refresh) opt in to the stricter "auth"
+    # rate, counted per IP, by setting throttle_scope = 'auth' on the view.
+    # The counters are stored in the Django cache, which is Redis (see CACHES below).
+    'DEFAULT_THROTTLE_CLASSES': (
+        'config.throttles.SafeUserRateThrottle',  # UserRateThrottle that lets requests through if Redis is down
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        # os.environ.get(name, default): use the environment variable if set, else the default.
+        # This lets us loosen the limit for a Cypress run without changing code.
+        'user': os.environ.get('THROTTLE_USER_RATE', '1000/day'),
+        'auth': os.environ.get('THROTTLE_AUTH_RATE', '20/min'),
+    },
+    # NUM_PROXIES is left at its default for now (no Nginx yet, so the server sees the real
+    # client IP). When Nginx is added, set it to 1 and have Nginx send X-Forwarded-For,
+    # otherwise every client would look like Nginx's IP and share one "auth" bucket.
 }
 
 # JWT settings. The access token lasts 30 minutes (SimpleJWT's default is 5);

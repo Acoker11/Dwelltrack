@@ -8,6 +8,12 @@ export function parseError(error) {
     return { message: "Can't reach the server. Please try again in a moment.", fields: {} }
   }
 
+  // 429 means the API's rate limit was hit (too many requests). Show our own wording
+  // instead of DRF's "Request was throttled. Expected available in N seconds."
+  if (error.response.status === 429) {
+    return { message: 'Too many attempts. Please wait a minute and try again.', fields: {} }
+  }
+
   const data = error.response.data
   const fields = {}
   let message = ''

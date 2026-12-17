@@ -5,7 +5,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+from config.throttles import SafeScopedRateThrottle
 
 from .serializers import LoginSerializer, LogoutSerializer, RegisterSerializer, UserSerializer
 
@@ -16,12 +18,24 @@ class RegisterView(CreateAPIView):
     permission_classes = [AllowAny]
     # No authentication, so a stale or bad token in the header cannot block sign-up.
     authentication_classes = []
+    # Strict "auth" rate (20/min per IP, see settings). Replaces the default per-user throttle.
+    throttle_classes = [SafeScopedRateThrottle]
+    throttle_scope = 'auth'
 
 
 class LoginView(TokenObtainPairView):
     # POST /api/auth/login/ : SimpleJWT's login view (public), using our serializer
     # so the email is matched in lowercase.
     serializer_class = LoginSerializer
+    throttle_classes = [SafeScopedRateThrottle]
+    throttle_scope = 'auth'
+
+
+class RefreshView(TokenRefreshView):
+    # POST /api/auth/token/refresh/ : SimpleJWT's refresh view, subclassed only to add the
+    # same "auth" throttle (we can't edit the library's own class).
+    throttle_classes = [SafeScopedRateThrottle]
+    throttle_scope = 'auth'
 
 
 class LogoutView(APIView):

@@ -19,14 +19,35 @@ Field names match `docs/schema.md`.
 | 401 | Unauthorized | Not logged in, or a wrong email or password |
 | 403 | Forbidden | Logged in, but your role can't do this |
 | 404 | Not Found | Doesn't exist, or belongs to someone else |
+| 429 | Too Many Requests | You sent too many requests; see [Rate limits](#rate-limits). **Any endpoint can return 429**, so it isn't repeated in every table below, except for the three public auth endpoints |
+
+## Rate limits
+
+Each client may only send so many requests in a time window. Over the limit, the API returns **429** with a `Retry-After` header (seconds to wait) and this body:
+
+```json
+{ "detail": "Request was throttled. Expected available in 37 seconds." }
+```
+
+| Limit | Applies to | Counted per |
+| --- | --- | --- |
+| **20 per minute** | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/token/refresh/` (one limit shared by all three) | Client IP address |
+| **1000 per day** | Every other endpoint | Logged-in user |
+
+- Every request counts, whether it succeeds or fails (a wrong password counts as an attempt).
+- The window slides: it always looks back one minute (or one day) from now. It doesn't reset on the clock.
+- The two limits are separate. Using up the auth limit doesn't block the rest of the API, and using up the daily limit doesn't block logging in.
+- Requests with no valid login get **401** and are not counted against the daily limit.
+- Counters live in Redis. If Redis is down, requests are allowed through (no limiting) instead of failing.
+- The limits can be changed with the `THROTTLE_AUTH_RATE` and `THROTTLE_USER_RATE` environment variables (for example `200/min`).
 
 ## Authentication
 
 | Endpoint | Method | Who | What it does | Codes |
 | --- | --- | --- | --- | --- |
-| `/api/auth/register/` | POST | Anyone | Creates an account. Tenants must include a valid `property_code` | 201, 400 |
-| `/api/auth/login/` | POST | Anyone | Logs in with email and password; returns `access` and `refresh` tokens | 200, 400, 401 |
-| `/api/auth/token/refresh/` | POST | Anyone | Trades a valid `refresh` token for a new `access` token | 200, 400, 401 |
+| `/api/auth/register/` | POST | Anyone | Creates an account. Tenants must include a valid `property_code` | 201, 400, 429 |
+| `/api/auth/login/` | POST | Anyone | Logs in with email and password; returns `access` and `refresh` tokens | 200, 400, 401, 429 |
+| `/api/auth/token/refresh/` | POST | Anyone | Trades a valid `refresh` token for a new `access` token | 200, 400, 401, 429 |
 | `/api/auth/logout/` | POST | Logged in | Logs out by blacklisting the `refresh` token | 204, 400 |
 | `/api/auth/me/` | GET | Logged in | Returns your own account | 200 |
 | `/api/auth/me/` | PATCH | Logged in | Updates your name, email or password | 200, 400 |

@@ -1,8 +1,25 @@
+from django.core.cache import cache
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from properties.models import Property
 
 from .models import User
+
+
+class AuthTestCase(APITestCase):
+    # Throttle counters live in the cache. These tests make many register/login calls from the same
+    # IP, so they must not use the real Redis (counters would pile up and survive between runs).
+    # Each test gets a fresh in-memory cache instead, restored afterwards.
+    def setUp(self):
+        super().setUp()
+        override = override_settings(
+            CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        cache.clear()
+
 
 REGISTER_URL = '/api/auth/register/'
 LOGIN_URL = '/api/auth/login/'
@@ -35,7 +52,7 @@ def register_data(**overrides):
     return data
 
 
-class RegisterTests(APITestCase):
+class RegisterTests(AuthTestCase):
     def test_landlord_registers(self):
         response = self.client.post(REGISTER_URL, register_data(), format='json')
         self.assertEqual(response.status_code, 201)
@@ -144,7 +161,7 @@ class RegisterTests(APITestCase):
         self.assertEqual(response.status_code, 400)
 
 
-class RegisterExtraTests(APITestCase):
+class RegisterExtraTests(AuthTestCase):
     def test_property_code_is_case_insensitive(self):
         prop = make_property(make_user('landlord@example.com'), code='DT-TEST01')
         data = register_data(role='tenant', property_code='  dt-test01 ')
@@ -155,7 +172,7 @@ class RegisterExtraTests(APITestCase):
         self.assertEqual(self.client.post(REGISTER_URL, [], format='json').status_code, 400)
 
 
-class CreateUserEmailTests(APITestCase):
+class CreateUserEmailTests(AuthTestCase):
     def test_create_user_lowercases_the_whole_email(self):
         user = User.objects.create_user(
             email='Maria@Example.com', password=PASSWORD, first_name='M', last_name='S', role='landlord'
@@ -170,7 +187,7 @@ class CreateUserEmailTests(APITestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class PasswordWhitespaceTests(APITestCase):
+class PasswordWhitespaceTests(AuthTestCase):
     def test_password_with_trailing_space_can_log_in(self):
         # DRF's CharField trims spaces by default; login must see the same password that was stored.
         spaced = PASSWORD + ' '
@@ -180,8 +197,9 @@ class PasswordWhitespaceTests(APITestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class LoginTests(APITestCase):
+class LoginTests(AuthTestCase):
     def setUp(self):
+        super().setUp()
         make_user('maria@example.com')
 
     def test_login_returns_tokens(self):
@@ -213,8 +231,9 @@ class LoginTests(APITestCase):
         self.assertIn('access', response.data)
 
 
-class MeTests(APITestCase):
+class MeTests(AuthTestCase):
     def setUp(self):
+        super().setUp()
         self.user = make_user('maria@example.com', role='tenant')
         self.other = make_user('other@example.com')
 
@@ -360,8 +379,9 @@ class MeTests(APITestCase):
         self.assertEqual(self.client.patch(ME_URL, {'email': 'maria@example.com'}, format='json').status_code, 200)
 
 
-class LogoutTests(APITestCase):
+class LogoutTests(AuthTestCase):
     def setUp(self):
+        super().setUp()
         make_user('maria@example.com')
         make_user('other@example.com')
 
@@ -420,8 +440,9 @@ class LogoutTests(APITestCase):
 REFRESH_URL = '/api/auth/token/refresh/'
 
 
-class TokenRefreshTests(APITestCase):
+class TokenRefreshTests(AuthTestCase):
     def setUp(self):
+        super().setUp()
         make_user('maria@example.com')
         response = self.client.post(LOGIN_URL, {'email': 'maria@example.com', 'password': PASSWORD}, format='json')
         self.access = response.data['access']

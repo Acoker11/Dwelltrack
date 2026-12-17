@@ -58,11 +58,16 @@ Screen numbers refer to `docs/wireframes.png`.
 15. **Keep my data private.** As a landlord or tenant, I want my data visible only to me, so that other users can't see or change it.
     - Done when: opening another user's property or request by typing its URL returns "not found."
 
+16. **Limit repeated attempts.** As the site owner, I want repeated login, registration and token-refresh attempts limited, so that passwords can't be guessed by a script.
+    - Done when: more than 20 login, register or refresh calls in a minute from one IP returns 429 with a `Retry-After` header, and the rest of the API still works.
+    - Done when: a logged-in user who sends more than 1000 requests in a day gets 429 until older requests age out of the window.
+    - Done when: the login and register pages show "Too many attempts. Please wait a minute and try again."
+
 ## How the stories cover the grading
 
 | Requirement | Stories |
 | --- | --- |
 | CRUD resource 1: Property | 5 (create), 6 (read), 7 (update, delete) |
 | CRUD resource 2: Maintenance Request | 10 (create), 11 and 13 (read), 12 and 14 (update), 12 (delete) |
-| Authentication | 1, 2, 3, 4, 15 |
+| Authentication | 1, 2, 3, 4, 15, 16 |
 | Two external APIs (Census + HUD) with Redis | 8 |
