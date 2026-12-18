@@ -1,0 +1,67 @@
+# Production stack: run with   docker compose -f docker-compose.prod.yml up -d --build
+# Dev keeps using docker-compose.yml (runserver + Vite dev server).
+#
+# Only nginx publishes a port (80). Gunicorn, PostgreSQL and Redis are reachable only
+# from inside the Docker network, by service name (backend, db, redis).
+
+# Own project name: containers, network and volumes are prefixed "dwelltrack-prod",
+# so this stack never replaces or shares data with the dev stack.
+name: dwelltrack-prod
+
+services:
+  nginx:
+    # Multi-stage build: Node builds the React app, Nginx serves it (see frontend/Dockerfile.prod).
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    ports:
+      - "80:80"   # host port 80 -> container port 80: the only way into the app
+    volumes:
+      # Our config replaces the image's default site. :ro = read-only inside the container.
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # The admin CSS/JS that the backend's collectstatic writes; Nginx only reads it.
+      - static_files:/static:ro
+    depends_on:
+      - backend
+    restart: unless-stopped   # start again after a crash or an EC2 reboot, unless I stopped it
+
+  backend:
+    build: ./backend
+    # migrate -> collectstatic -> Gunicorn (see backend/entrypoint.prod.sh).
+    command: ["sh", "entrypoint.prod.sh"]
+    env_file: .env.prod
+    environment:
+      # One proxy (Nginx) in front of Django: DRF takes the client IP from X-Forwarded-For.
+      NUM_PROXIES: "1"
+    volumes:
+      # Shared with nginx. No ./backend:/app mount here: production runs the code baked into the image.
+      - static_files:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy   # wait until PostgreSQL accepts connections before migrating
+      redis:
+        condition: service_started
+    restart: unless-stopped
+    # No "ports": only nginx can reach Gunicorn (at backend:8000).
+
+  db:
+    image: postgres:16
+    env_file: .env.prod   # POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD create the database
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # data survives container restarts and rebuilds
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No "ports": the database is not reachable from outside the server.
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # No "ports". No volume either: Redis is only a cache (HUD results, rate-limit counters).
+
+volumes:
+  pgdata:         # becomes dwelltrack-prod_pgdata, separate from the dev database
+  static_files:   # becomes dwelltrack-prod_static_files

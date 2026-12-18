@@ -1,5 +1,9 @@
 # Secrets
 .env
+.env.prod
+
+# Django collectstatic output (built in the production container)
+backend/staticfiles/
 
 # Python
 __pycache__/
