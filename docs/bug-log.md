@@ -203,6 +203,28 @@ Newest entries go at the bottom of each section. Use the template at the end for
 
 ---
 
+## Phase 11: Deploy and HTTPS (Dec 18)
+
+### 29. 🔵 Chrome showed `ERR_TIMED_OUT` for the new DuckDNS domain, but the raw IP worked
+- **Symptom:** Opening the DuckDNS domain in Chrome gave `ERR_TIMED_OUT`, while `http://<ip>` loaded the app fine.
+- **Cause:** Two browser-side things at once, not a code bug. (1) A stale DNS cache still held an old answer for the domain. (2) Chrome's HTTPS-first mode quietly upgraded the request to `https://`, and nothing was listening on port 443 yet, so the connection hung until it timed out.
+- **Fix:** Used `curl` and `nslookup` from the terminal to separate "browser problem" from "network problem". Cleared the host cache, typed `http://` explicitly, then added HTTPS so port 443 answers for real.
+- **Lesson:** When the browser fails but the raw IP works, test outside the browser first. `nslookup` checks DNS, `curl` checks the server; if both are fine, the problem is the browser (cache or automatic HTTPS upgrade).
+
+### 30. 🟡 Property-code copy button failed on `http://<ip>`
+- **Symptom:** The button that copies the property code didn't work when the site was opened over plain HTTP by IP address.
+- **Cause:** `navigator.clipboard` only exists in a **secure context**: HTTPS, or `localhost` (which browsers treat as secure). Over plain `http://<ip>` the browser hides it, so the copy call failed.
+- **Fix:** Enabled HTTPS. No code change.
+- **Lesson:** Some browser features (clipboard, geolocation, service workers) are HTTPS-only. "Works on localhost" doesn't prove it works in production, because localhost gets special treatment.
+
+### 31. 🔵 Placeholder `<your-domain>` typed literally into a command
+- **Symptom:** A command copied from instructions failed in zsh before it ever ran.
+- **Cause:** I pasted the command with the placeholder `<your-domain>` still in it. In the shell, `<` and `>` are redirects (read input from a file / write output to a file), so zsh tried to treat `your-domain` as a file instead of passing my domain to the command.
+- **Fix:** Replaced the placeholder with the real domain and ran it again.
+- **Lesson:** Replace every placeholder (`<...>`, `YOUR_...`, `example.com`) before pressing Enter. `>` is especially risky: it can create or overwrite a file.
+
+---
+
 ## Security incidents
 
 ### S1. 🟠 Secrets visible in screenshots
