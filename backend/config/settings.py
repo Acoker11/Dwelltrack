@@ -39,6 +39,27 @@ CORS_ALLOWED_ORIGINS = env_list(
 
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
+# HTTPS. Off by default, so dev and the tests (plain HTTP) are unchanged.
+# Only .env.prod sets HTTPS_ENABLED=True, once Nginx serves the site over HTTPS.
+HTTPS_ENABLED = os.environ.get('HTTPS_ENABLED', 'False') == 'True'
+
+if HTTPS_ENABLED:
+    # The browser sends these cookies (Django admin login session and CSRF token) only over HTTPS.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Gunicorn only receives plain HTTP from Nginx, so Django can't see that the browser used
+    # HTTPS. Nginx sends "X-Forwarded-Proto: https"; this tells Django to trust that header.
+    # Safe only because Nginx always overwrites it and Gunicorn has no published port.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# HSTS: tells the browser "use only HTTPS for this site for the next N seconds".
+# 0 = off. Start small in .env.prod (e.g. 300) and raise it once HTTPS is stable.
+# No includeSubDomains and no preload.
+SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
+
+# SECURE_SSL_REDIRECT stays off (Django's default): Nginx already redirects every
+# http:// request to https:// before it reaches Django.
+
 
 # Application definition
 
