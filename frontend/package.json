@@ -12,6 +12,7 @@
     "cy:run": "cypress run"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "axios": "^1.22.0",
     "react": "^19.3.1",

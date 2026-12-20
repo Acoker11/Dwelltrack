@@ -8,7 +8,7 @@ export default function FairMarketRentCard({ propertyId }) {
 
   if (loading) {
     return (
-      <div role="status" className="mt-4 rounded border border-gray-300 bg-gray-50 p-3 text-sm text-gray-500">
+      <div role="status" className="rounded-card border border-line-subtle bg-surface p-card text-ink-muted shadow-card">
         Checking market rent…
       </div>
     )
@@ -18,11 +18,18 @@ export default function FairMarketRentCard({ propertyId }) {
   // could not get HUD's number (fair_market_rent is null, and message says why).
   if (error || data.fair_market_rent === null) {
     return (
-      <div className="mt-4 rounded border border-gray-300 bg-gray-50 p-3">
-        <h2 className="font-bold">Market rent unavailable right now</h2>
-        <p className="text-sm text-gray-600">{error ? error.message : data.message}</p>
-        {!error && <p className="mt-2 text-sm">Your rent: {formatMoney(data.monthly_rent)}</p>}
-        <button onClick={reload} className="mt-2 text-sm font-medium text-blue-600 underline">
+      <div className="rounded-card border border-line-subtle bg-surface p-card shadow-card">
+        <h2 className="text-h2">Market rent unavailable right now</h2>
+        <p className="mt-1 text-ink-muted">{error ? error.message : data.message}</p>
+        {!error && (
+          <p className="mt-2">
+            Your rent: <span className="font-bold">{formatMoney(data.monthly_rent)}</span>
+          </p>
+        )}
+        <button
+          onClick={reload}
+          className="mt-2 inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+        >
           Try again
         </button>
       </div>
@@ -30,15 +37,18 @@ export default function FairMarketRentCard({ propertyId }) {
   }
 
   // The API sends difference = your rent minus the fair market rent, so negative means below market.
-  // Both the color and the words say which way it is, so color is never the only clue.
+  // The words say which way it is; the color and the arrow only repeat it, so color is never the only clue.
   const difference = Number(data.difference)
-  let style = 'border-gray-300 bg-gray-50 text-gray-800'
+  let style = 'border-line bg-neutral-bg text-ink'
+  let icon = '='
   let verdict = 'At market rate'
   if (difference < 0) {
-    style = 'border-green-600 bg-green-50 text-green-800'
+    style = 'border-success bg-success-bg text-success'
+    icon = '↓'
     verdict = `${formatMoney(Math.abs(difference))} below market`
   } else if (difference > 0) {
-    style = 'border-amber-500 bg-amber-50 text-amber-800'
+    style = 'border-warning bg-warning-bg text-warning'
+    icon = '↑'
     verdict = `${formatMoney(difference)} above market`
   }
 
@@ -46,14 +56,22 @@ export default function FairMarketRentCard({ propertyId }) {
   const bedrooms = `${data.num_bedrooms} bedroom${data.num_bedrooms === 1 ? '' : 's'}`
 
   return (
-    <div className="mt-4 rounded border border-gray-300 p-3">
-      <h2 className="font-bold">Market rent</h2>
-      <p className="mt-1">Your rent: {formatMoney(data.monthly_rent)}</p>
-      <p>
-        HUD fair market rent ({bedrooms}): {formatMoney(data.fair_market_rent)}
+    <div className="rounded-card border border-line-subtle bg-surface p-card shadow-card">
+      <h2 className="text-h2">Market rent</h2>
+      {/* Only the dollar amounts are bold (key numbers); the spans add no text. */}
+      <p className="mt-2">
+        Your rent: <span className="font-bold">{formatMoney(data.monthly_rent)}</span>
       </p>
-      <p className={`mt-2 rounded border px-2 py-1 font-medium ${style}`}>{verdict}</p>
-      <p className="mt-2 text-sm text-gray-600">Area used: {area}</p>
+      <p>
+        HUD fair market rent ({bedrooms}):{' '}
+        <span className="font-bold">{formatMoney(data.fair_market_rent)}</span>
+      </p>
+      {/* aria-hidden: screen readers skip the arrow, because the words already say it. */}
+      <p className={`mt-3 flex items-center gap-2 rounded-card border-2 px-3 py-2 ${style}`}>
+        <span aria-hidden="true">{icon}</span>
+        {verdict}
+      </p>
+      <p className="mt-2 text-small text-ink-muted">Area used: {area}</p>
     </div>
   )
 }

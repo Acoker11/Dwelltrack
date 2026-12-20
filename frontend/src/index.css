@@ -1,1 +1,69 @@
+/* Atkinson Hyperlegible, a font designed for low-vision readers. These files come from npm
+   (@fontsource) and Vite copies them into our build, so the browser never calls a font server.
+   The font only has two weights: 400 (normal) and 700 (bold). */
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
 @import "tailwindcss";
+
+/* Design tokens: the ONE place for colors, sizes, spacing, radius and the focus ring.
+   Each variable becomes a CSS variable AND a Tailwind class, e.g. --color-ink -> text-ink,
+   bg-ink, border-ink. "static" keeps every variable in the CSS even if no class uses it yet.
+   Contrast ratios (WCAG) are noted next to each color; targets: text 7:1, borders 3:1. */
+@theme static {
+  /* Backgrounds */
+  --color-canvas: #f3f5f8; /* page background, cool light gray */
+  --color-surface: #ffffff; /* cards */
+  --color-neutral-bg: #f3f4f6; /* plain badge / disabled control */
+
+  /* Text */
+  --color-ink: #1b1b1b; /* 15.77:1 on canvas, 17.22:1 on surface */
+  --color-ink-muted: #4a4a4a; /* 8.11:1 on canvas, 8.86:1 on surface */
+  --color-primary: #1e40af; /* the one accent (links, primary button): 7.99:1 on canvas, 8.72:1 on surface */
+
+  /* Borders and focus */
+  --color-line: #6b6b6b; /* controls (buttons, selects): 4.88:1 on canvas, 5.33:1 on surface */
+  --color-line-subtle: #d5dae1; /* card edges only: decoration, so the 3:1 rule doesn't apply */
+  --color-focus: #1e40af; /* 7.99:1 on canvas, 8.72:1 on surface */
+
+  /* Meaning colors: always paired with words, never alone */
+  --color-danger: #991b1b; /* 7.61:1 on canvas, 8.31:1 on surface, 7.60:1 on danger-bg */
+  --color-danger-bg: #fef2f2;
+  --color-success: #14532d; /* 8.70:1 on success-bg */
+  --color-success-bg: #f0fdf4;
+  --color-warning: #78350f; /* 8.75:1 on warning-bg */
+  --color-warning-bg: #fffbeb;
+
+  /* Font */
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+
+  /* Font sizes in rem, so browser zoom and a bigger default font size both work */
+  --text-small: 1rem; /* 16px, the smallest text we use */
+  --text-small--line-height: 1.5;
+  --text-body: 1.125rem; /* 18px */
+  --text-body--line-height: 1.6;
+  --text-h2: 1.5rem; /* 24px */
+  --text-h2--line-height: 1.3;
+  --text-h1: 2rem; /* 32px */
+  --text-h1--line-height: 1.25;
+
+  /* Spacing: p-card, gap-section, mt-section ... */
+  --spacing-card: 1.5rem;
+  --spacing-section: 2rem;
+
+  /* Corners: rounded-card */
+  --radius-card: 0.5rem;
+
+  /* Card shadow: shadow-card. Soft, so cards lift off the page without a heavy outline. */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.1);
+
+  /* Focus ring (used by the rule below, not a Tailwind class) */
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 3px;
+}
+
+/* A clear outline on every focused link, button and select inside a restyled page.
+   :focus-visible shows it for keyboard users without flashing it on every mouse click. */
+.a11y-page :focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
