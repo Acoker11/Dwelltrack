@@ -7,6 +7,16 @@ import ErrorMessage from '../components/ErrorMessage'
 import Header from '../components/Header'
 import RequestForm from '../components/RequestForm'
 
+// The white card around the form, same look as the cards on the dashboards. max-w-2xl (42rem)
+// keeps the form from stretching across a wide screen, where short fields would be hard to scan.
+const card = 'max-w-2xl rounded-card border border-line-subtle bg-surface p-card shadow-card'
+// A text link with a 44px tall target (min-h-11), blue and underlined like the other pages.
+const link = 'inline-flex min-h-11 items-center text-primary underline underline-offset-4'
+// min-h-11 = 2.75rem = 44px. Used by Delete request and the two confirm buttons.
+const button =
+  'inline-flex min-h-11 items-center justify-center rounded-card border-2 px-4 py-2 ' +
+  'disabled:cursor-not-allowed disabled:border-line disabled:bg-neutral-bg disabled:text-ink-muted'
+
 export default function RequestEdit() {
   const { id } = useParams() // the :id from the URL
   const navigate = useNavigate()
@@ -36,14 +46,14 @@ export default function RequestEdit() {
   let title = 'Request'
   let content
   if (loading) {
-    content = <p className="text-gray-500">Loading…</p>
+    content = <p className="text-ink-muted">Loading…</p>
   } else if (error?.status === 404) {
     // Another tenant's request (or one that doesn't exist) also comes back as 404.
     content = (
-      <>
-        <p className="mb-3">Request not found.</p>
-        <Link to="/tenant" className="text-blue-600">Back to my requests</Link>
-      </>
+      <div className={card}>
+        <p className="mb-2">Request not found.</p>
+        <Link to="/tenant" className={link}>Back to my requests</Link>
+      </div>
     )
   } else if (error) {
     content = <ErrorMessage message={error.message} onRetry={reload} />
@@ -52,11 +62,26 @@ export default function RequestEdit() {
     const editable = request.status === 'open'
     title = editable ? 'Edit request' : 'Request'
     content = (
-      <>
+      <div className={card}>
         {!editable && (
-          <p className="mb-4 rounded bg-gray-100 p-3 text-sm text-gray-700">
-            This request can't be changed because your landlord has started working on it.
-          </p>
+          // Notice box: amber border (9.07:1 on white), dark ink text (16.61:1 on the pale amber) and a
+          // padlock icon. The icon is decoration (aria-hidden); the words say what is going on.
+          <div className="mb-card flex items-start gap-3 rounded-card border-2 border-warning bg-warning-bg p-4 text-ink">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-7 shrink-0 text-warning"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <p>This request can't be changed because your landlord has started working on it.</p>
+          </div>
         )}
         <RequestForm
           initialValues={{
@@ -73,45 +98,46 @@ export default function RequestEdit() {
         {editable && !confirmingDelete && (
           <button
             onClick={() => setConfirmingDelete(true)}
-            className="mt-6 w-full rounded border border-red-600 py-2 font-medium text-red-700"
+            className={`${button} mt-section w-full border-danger bg-surface text-danger`}
           >
             Delete request
           </button>
         )}
 
         {editable && confirmingDelete && (
-          <div className="mt-6 rounded border border-red-600 bg-red-50 p-3">
-            <p className="text-sm">Delete this request? This cannot be undone.</p>
-            {deleteError && <p className="mt-2 text-sm text-red-700">{deleteError}</p>}
-            <div className="mt-3 flex gap-2">
+          <div className="mt-section rounded-card border-2 border-danger bg-danger-bg p-card">
+            <p>Delete this request? This cannot be undone.</p>
+            {deleteError && <p className="mt-2 text-danger">{deleteError}</p>}
+            <div className="mt-4 flex flex-wrap gap-3">
               <button
                 onClick={() => setConfirmingDelete(false)}
                 disabled={deleting}
-                className="flex-1 rounded border border-gray-400 bg-white py-2"
+                className={`${button} flex-1 border-line bg-surface text-ink`}
               >
                 Cancel
               </button>
               <button
                 onClick={deleteRequest}
                 disabled={deleting}
-                className="flex-1 rounded bg-red-600 py-2 font-medium text-white disabled:opacity-50"
+                className={`${button} flex-1 border-danger bg-danger text-white`}
               >
                 {deleting ? 'Deleting…' : 'Yes, delete'}
               </button>
             </div>
           </div>
         )}
-      </>
+      </div>
     )
   }
 
   return (
-    <>
+    // Same page frame as the dashboards: canvas background, Atkinson Hyperlegible, 18px text.
+    <div className="min-h-screen bg-canvas font-body text-body text-ink">
       <Header />
-      <main className="mx-auto max-w-md px-4 py-6">
-        <h1 className="mb-4 text-2xl font-bold">{title}</h1>
+      <main className="mx-auto max-w-6xl px-4 py-section">
+        <h1 className="mb-section text-h1 font-bold">{title}</h1>
         {content}
       </main>
-    </>
+    </div>
   )
 }

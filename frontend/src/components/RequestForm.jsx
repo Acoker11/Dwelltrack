@@ -52,7 +52,7 @@ export default function RequestForm({ initialValues, onSubmit, submitLabel, canc
 
   return (
     // noValidate turns off the browser's own pop-up checks, so every error comes from the API.
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-card">
       {banner && <ErrorMessage message={banner} />}
       <FormField label="Title" {...field('subject')} />
       <FormTextarea label="Description" {...field('description')} />
@@ -62,16 +62,21 @@ export default function RequestForm({ initialValues, onSubmit, submitLabel, canc
         options={PRIORITIES}
         {...field('priority')}
       />
-      <p className="text-sm text-gray-500">Status is set by the landlord.</p>
-      <div className="flex gap-2">
-        <Link to={cancelTo} className="flex-1 rounded border border-gray-300 py-2 text-center font-medium">
+      <p className="text-small text-ink-muted">Status is set by the landlord.</p>
+      {/* Buttons: min-h-11 = 2.75rem = 44px. Cancel/Back is secondary (strong gray border), Submit is
+          the one primary action (blue, white text 8.72:1). flex-wrap lets them stack at 200% zoom. */}
+      <div className="flex flex-wrap gap-3">
+        <Link
+          to={cancelTo}
+          className="inline-flex min-h-11 items-center justify-center rounded-card border-2 border-line bg-surface px-4 py-2 text-ink"
+        >
           {readOnly ? 'Back' : 'Cancel'}
         </Link>
         {!readOnly && (
           <button
             type="submit"
             disabled={submitting}
-            className="flex-1 rounded border border-blue-600 py-2 font-medium text-blue-700 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-card border-2 border-primary bg-primary px-4 py-2 text-white disabled:cursor-not-allowed disabled:border-line disabled:bg-neutral-bg disabled:text-ink-muted"
           >
             {submitting ? 'Saving…' : submitLabel}
           </button>

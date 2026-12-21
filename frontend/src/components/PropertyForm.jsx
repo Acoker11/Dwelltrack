@@ -54,10 +54,11 @@ export default function PropertyForm({ initialValues, onSubmit, submitLabel, can
   return (
     // noValidate turns off the browser's own pop-up checks, so every error comes from the API
     // and shows up under the matching field.
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-card">
       {errors.message && <ErrorMessage message={errors.message} />}
       <FormField label="Address" {...field('address')} />
-      <div className="flex gap-2">
+      {/* grid-cols-1 is one column (below 40rem and at 200% zoom); from sm, two equal columns. */}
+      <div className="grid grid-cols-1 gap-card sm:grid-cols-2">
         <FormField label="City" {...field('city')} />
         <FormSelect
           label="State"
@@ -67,20 +68,25 @@ export default function PropertyForm({ initialValues, onSubmit, submitLabel, can
         />
       </div>
       <FormField label="ZIP code" {...field('zip_code')} />
-      <div className="flex gap-2">
+      <div className="grid grid-cols-1 gap-card sm:grid-cols-2">
         <FormField label="Bedrooms" type="number" min="0" {...field('num_bedrooms')} />
         <FormField label="Square feet (optional)" type="number" min="0" {...field('square_feet')} />
       </div>
       <FormField label="Monthly rent ($)" type="number" min="0" step="0.01" {...field('monthly_rent')} />
       <FormField label="Rent due day (1-28)" type="number" min="1" max="28" {...field('rent_due_day')} />
-      <div className="flex gap-2">
-        <Link to={cancelTo} className="flex-1 rounded border border-gray-300 py-2 text-center font-medium">
+      {/* Buttons: min-h-11 = 2.75rem = 44px. Cancel is secondary (strong gray border), Save is the
+          one primary action (blue, white text 8.72:1). flex-wrap lets them stack at 200% zoom. */}
+      <div className="flex flex-wrap gap-3">
+        <Link
+          to={cancelTo}
+          className="inline-flex min-h-11 items-center justify-center rounded-card border-2 border-line bg-surface px-4 py-2 text-ink"
+        >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={submitting}
-          className="flex-1 rounded border border-blue-600 py-2 font-medium text-blue-700 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center justify-center rounded-card border-2 border-primary bg-primary px-4 py-2 text-white disabled:cursor-not-allowed disabled:border-line disabled:bg-neutral-bg disabled:text-ink-muted"
         >
           {submitting ? 'Saving…' : submitLabel}
         </button>
