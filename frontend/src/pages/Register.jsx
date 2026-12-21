@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseError } from '../api/errors'
+import AuthLayout from '../components/AuthLayout'
+import ErrorMessage from '../components/ErrorMessage'
 import FormField from '../components/FormField'
 import { useAuth } from '../context/AuthContext'
 
@@ -40,28 +42,38 @@ export default function Register() {
     }
   }
 
+  // Selected = filled blue with white text; not selected = white with a gray border. The change is
+  // light vs dark (not just a hue), and aria-pressed tells screen readers which one is selected.
   const toggleClass = (active) =>
-    `flex-1 rounded border py-2 font-medium ${
-      active ? 'border-blue-600 text-blue-700' : 'border-gray-300 text-gray-600'
+    `inline-flex min-h-11 flex-1 items-center justify-center rounded-card border-2 px-4 py-2 ${
+      active ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink'
     }`
 
   return (
-    <main className="mx-auto mt-10 max-w-sm px-4 pb-10">
-      <h1 className="mb-6 text-center text-3xl font-bold">Create account</h1>
+    <AuthLayout title="Create your account">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setRole('landlord')} className={toggleClass(role === 'landlord')}>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => setRole('landlord')}
+            aria-pressed={role === 'landlord'}
+            className={toggleClass(role === 'landlord')}
+          >
             Landlord
           </button>
-          <button type="button" onClick={() => setRole('tenant')} className={toggleClass(role === 'tenant')}>
+          <button
+            type="button"
+            onClick={() => setRole('tenant')}
+            aria-pressed={role === 'tenant'}
+            className={toggleClass(role === 'tenant')}
+          >
             Tenant
           </button>
         </div>
-        {errors.message && (
-          <p className="rounded bg-red-100 p-3 text-sm text-red-700">{errors.message}</p>
-        )}
-        {errors.fields.role && <p className="text-sm text-red-600">{errors.fields.role}</p>}
-        <div className="flex gap-2">
+        {errors.message && <ErrorMessage message={errors.message} />}
+        {errors.fields.role && <p className="text-small text-danger">{errors.fields.role}</p>}
+        {/* Side by side from the sm breakpoint; stacked on narrow screens and at 200% zoom. */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="First name" name="first_name" value={form.first_name}
             onChange={handleChange} error={errors.fields.first_name} />
           <FormField label="Last name" name="last_name" value={form.last_name}
@@ -77,19 +89,20 @@ export default function Register() {
           <FormField label="Property code" name="property_code" value={form.property_code}
             onChange={handleChange} error={errors.fields.property_code} placeholder="e.g. DT-4F9A2C" />
         )}
+        {/* Full-width primary button: white on blue (8.72:1), 44px tall. */}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded border border-blue-600 py-2 font-medium text-blue-700 disabled:opacity-50"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-card border-2 border-primary bg-primary px-4 py-2 text-white disabled:cursor-not-allowed disabled:border-line disabled:bg-neutral-bg disabled:text-ink-muted"
         >
           {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
       <p className="mt-6 text-center">
-        <Link to="/login" className="text-blue-600">
+        <Link to="/login" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
           Have an account? Log in
         </Link>
       </p>
-    </main>
+    </AuthLayout>
   )
 }

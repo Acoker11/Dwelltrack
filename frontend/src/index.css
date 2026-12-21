@@ -33,6 +33,13 @@
   --color-warning: #78350f; /* 8.75:1 on warning-bg */
   --color-warning-bg: #fffbeb;
 
+  /* Brand colors for the Login/Register panel. Text on navy: white 14.69:1, amber 10.19:1,
+     teal 9.93:1. Rose is only for shapes (skyline, stripe), never text. */
+  --color-navy: #172554;
+  --color-amber: #fcd34d;
+  --color-teal: #5eead4;
+  --color-rose: #fb7185;
+
   /* Font */
   --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
 
@@ -61,9 +68,9 @@
   --focus-ring-offset: 3px;
 }
 
-/* A clear outline on every focused link, button and select inside a restyled page.
-   :focus-visible shows it for keyboard users without flashing it on every mouse click. */
-.a11y-page :focus-visible {
+/* A clear outline on every focused link, button, input and select, on every page (the shared
+   Header included). :focus-visible shows it for keyboard users without flashing it on every mouse click. */
+:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-offset);
 }

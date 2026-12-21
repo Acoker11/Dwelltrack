@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseError } from '../api/errors'
+import AuthLayout from '../components/AuthLayout'
+import ErrorMessage from '../components/ErrorMessage'
 import FormField from '../components/FormField'
 import { useAuth } from '../context/AuthContext'
 
@@ -25,12 +27,9 @@ export default function Login() {
   }
 
   return (
-    <main className="mx-auto mt-16 max-w-sm px-4">
-      <h1 className="mb-8 text-center text-3xl font-bold">DwellTrack</h1>
+    <AuthLayout title="Welcome back">
       <form onSubmit={handleSubmit} className="space-y-4">
-        {errors.message && (
-          <p className="rounded bg-red-100 p-3 text-sm text-red-700">{errors.message}</p>
-        )}
+        {errors.message && <ErrorMessage message={errors.message} />}
         <FormField
           label="Email"
           type="email"
@@ -45,19 +44,20 @@ export default function Login() {
           onChange={(e) => setPassword(e.target.value)}
           error={errors.fields.password}
         />
+        {/* Full-width primary button: white on blue (8.72:1), 44px tall. */}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded border border-blue-600 py-2 font-medium text-blue-700 disabled:opacity-50"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-card border-2 border-primary bg-primary px-4 py-2 text-white disabled:cursor-not-allowed disabled:border-line disabled:bg-neutral-bg disabled:text-ink-muted"
         >
           {submitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
       <p className="mt-6 text-center">
-        <Link to="/register" className="text-blue-600">
+        <Link to="/register" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
           Register
         </Link>
       </p>
-    </main>
+    </AuthLayout>
   )
 }
