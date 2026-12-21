@@ -13,10 +13,13 @@ export const PRIORITIES = [
   { value: 'urgent', label: 'Urgent' },
 ]
 
+// Badge colors from the tokens in index.css (same as the badge on the property detail page).
+// Use them with a border class (border-2): the badge shows the priority word and has a border,
+// so neither its meaning nor its shape depends on color alone.
 export const PRIORITY_STYLES = {
-  low: 'bg-gray-100 text-gray-700',
-  medium: 'bg-yellow-100 text-yellow-800',
-  urgent: 'bg-red-100 text-red-700',
+  low: 'border-line bg-neutral-bg text-ink',
+  medium: 'border-warning bg-warning-bg text-warning',
+  urgent: 'border-danger bg-danger-bg text-danger',
 }
 
 // "in_progress" -> "In progress"
